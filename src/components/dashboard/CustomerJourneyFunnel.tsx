@@ -1,5 +1,7 @@
 "use client";
 
+import { getUniqueKey } from "@/utils/reactKeys";
+
 const funnelSteps = [
   { label: "Survey Created", value: 1247, color: "#4285F4" }, 
   { label: "Feedback Requested", value: 1230, color: "#3CB371" },
@@ -18,11 +20,11 @@ export function CustomerJourneyFunnel() {
       </h3>
 
       <div className="mt-4 flex flex-col gap-3">
-        {funnelSteps.map((step) => {
+        {funnelSteps.map((step, index) => {
           const widthPercent = (step.value / maxValue) * 100;
           return (
             <div
-              key={step.label}
+              key={getUniqueKey(step.label, index)}
               className="rounded-xl px-4 py-3 text-white font-semibold shadow-sm"
               style={{
                 backgroundColor: step.color,

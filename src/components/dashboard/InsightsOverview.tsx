@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Section } from "./Section";
 import { Calendar } from "@/components/ui/calendar";
 import { type DateRange } from "react-day-picker";
@@ -8,12 +8,47 @@ import { type DateRange } from "react-day-picker";
 const filters = ["Today", "Yesterday", "This Week", "This Month", "Custom Date"];
 
 export function InsightsOverview() {
-  const [selectedFilter, setSelectedFilter] = useState(filters[0]); // Default: Today
+  const [selectedFilter, setSelectedFilter] = useState(filters[0]); 
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const filtersContainerRef = useRef<HTMLDivElement>(null);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: new Date(2025, 5, 12),
     to: new Date(2025, 6, 15),
   });
+
+  const handleCustomDateClick = () => {
+    setSelectedFilter("Custom Date");
+    setIsCalendarOpen(true);
+  };
+
+  const handleCloseCalendar = () => {
+    setIsCalendarOpen(false);
+  };
+
+  const handleApplyDateRange = () => {
+    setIsCalendarOpen(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        isCalendarOpen &&
+        filtersContainerRef.current &&
+        !filtersContainerRef.current.contains(event.target as Node)
+      ) {
+        handleCloseCalendar();
+      }
+    };
+
+    if (isCalendarOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isCalendarOpen]);
 
   return (
     <Section className="bg-white py-4">
@@ -24,37 +59,67 @@ export function InsightsOverview() {
             Insights Overview
           </h2>
 
-          {/* Filters */}
-          <div className="flex flex-wrap rounded-lg border border-[#D1D5DB]">
+          <div ref={filtersContainerRef} className="relative flex flex-wrap rounded-lg border border-[#D1D5DB]">
             {filters.map((label, index) => {
               const isActive = selectedFilter === label;
+              const isCustomDate = label === "Custom Date";
 
               return (
-                <button
-                  key={label}
-                  onClick={() => setSelectedFilter(label)}
-                  className={[
-                    "px-4 py-2 text-sm transition",
-                    isActive
-                      ? "bg-[#183883] font-semibold text-white"
-                      : "text-[#2D2A32] hover:bg-[#F9FAFB]",
-                    index === 0 ? "rounded-l-lg" : "",
-                    index === filters.length - 1 ? "rounded-r-lg" : "",
-                    index !== 0 ? "border-l border-[#D1D5DB]" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  type="button"
-                  aria-pressed={isActive}
-                >
-                  {label}
-                </button>
+                <div key={label} className="relative">
+                  <button
+                    onClick={() => {
+                      if (isCustomDate) {
+                        handleCustomDateClick();
+                      } else {
+                        setSelectedFilter(label);
+                        setIsCalendarOpen(false);
+                      }
+                    }}
+                    className={[
+                      "px-4 py-2 text-sm transition",
+                      isActive
+                        ? "bg-[#183883] font-semibold text-white"
+                        : "text-[#2D2A32] hover:bg-[#F9FAFB]",
+                      index === 0 ? "rounded-l-lg" : "",
+                      index === filters.length - 1 ? "rounded-r-lg" : "",
+                      index !== 0 ? "border-l border-[#D1D5DB]" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    type="button"
+                    aria-pressed={isActive}
+                  >
+                    {label}
+                  </button>
+                  {isCustomDate && isCalendarOpen && (
+                    <div className="absolute left-0 top-full z-50 mt-2">
+                      <div className="rounded-lg border bg-white shadow-sm">
+                        <Calendar
+                          mode="range"
+                          defaultMonth={dateRange?.from}
+                          selected={dateRange}
+                          onSelect={setDateRange}
+                          numberOfMonths={2}
+                          className="rounded-lg p-3"
+                        />
+                        <div className="border-t border-[#E5E7EB] p-3">
+                          <button
+                            type="button"
+                            onClick={handleApplyDateRange}
+                            className="w-full rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
 
-        {/* Buttons */}
         <div className="flex flex-wrap items-center gap-3">
           <button className="flex items-center gap-2 rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
             <svg
@@ -95,20 +160,6 @@ export function InsightsOverview() {
           </button>
         </div>
       </div>
-
-      {/* Show Calendar only for Custom Date */}
-      {selectedFilter === "Custom Date" && (
-        <div className="mt-4">
-          <Calendar
-            mode="range"
-            defaultMonth={dateRange?.from}
-            selected={dateRange}
-            onSelect={setDateRange}
-            numberOfMonths={2}
-            className="rounded-lg border shadow-sm p-3"
-          />
-        </div>
-      )}
     </Section>
   );
 }

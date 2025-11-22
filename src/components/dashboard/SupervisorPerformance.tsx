@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
+import { getUniqueKey } from "@/utils/reactKeys";
 
 const supervisors = [
   {
@@ -62,8 +63,8 @@ export function SupervisorPerformance() {
       </div>
       <div className="space-y-3 overflow-y-auto scrollbar-hide">
         <div className="space-y-2.5">
-          {supervisors.map((supervisor) => (
-            <SupervisorCard key={supervisor.name} {...supervisor} />
+          {supervisors.map((supervisor, index) => (
+            <SupervisorCard key={getUniqueKey(supervisor.name, index)} {...supervisor} />
           ))}
         </div>
         <div className="rounded-2xl border border-[#9D4EDD33] bg-gradient-to-br from-[#F3E9FE] to-[#FAF5FF] p-3.5">
@@ -71,8 +72,8 @@ export function SupervisorPerformance() {
             Audit Insights - Based on Supervisor Ratings
           </h4>
           <div className="mt-3 max-h-40 space-y-2.5 overflow-y-auto scrollbar-hide">
-            {supervisorInsights.map((insight) => (
-              <p key={insight.text} className="flex items-start gap-2.5 text-sm text-[#2D2A32]">
+            {supervisorInsights.map((insight, index) => (
+              <p key={getUniqueKey(insight.text, index)} className="flex items-start gap-2.5 text-sm text-[#2D2A32]">
                 <span
                   className="mt-1 h-3 w-3 flex-shrink-0 rounded"
                   style={{ backgroundColor: insight.color }}

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
 
-// Mock dataset for customer ratings comparison with formatted names
 const chartData = [
   { name: "Recommend Us?", value: 9.0, color: "#3CB371", fullName: "You Recommend Us?" },
   { name: "Bill\nExplanation", value: 6.9, color: "#EFB700", fullName: "Bill Explanation" },

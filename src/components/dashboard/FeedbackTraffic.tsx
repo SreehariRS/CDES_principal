@@ -10,7 +10,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Mock Data (unchanged)
 const trafficData = [
   { hour: "9AM", traffic: 15 },
   { hour: "10AM", traffic: 20 },
@@ -24,7 +23,6 @@ const trafficData = [
   { hour: "6PM", traffic: 30 },
 ];
 
-// Custom Tooltip (unchanged)
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
@@ -47,16 +45,13 @@ export function FeedbackTraffic() {
       </h3>
       <div className="mt-6">
         
-        {/* Chart Container */}
         <div style={{ width: '100%', height: 200 }}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart 
               data={trafficData}
-              // IMPORTANT FIX: Increase left margin significantly to ensure the Y-Axis label and title are visible.
               margin={{ top: 10, right: 10, left: 20, bottom: 0 }} 
             >
               
-              {/* Grid Lines (0, 50, 100) */}
               <CartesianGrid 
                 horizontal 
                 vertical={false} 
@@ -64,7 +59,6 @@ export function FeedbackTraffic() {
                 strokeDasharray="0"
               />
 
-              {/* X-Axis (Hours) */}
               <XAxis 
                 dataKey="hour" 
                 axisLine={true} 
@@ -74,7 +68,6 @@ export function FeedbackTraffic() {
                 dy={10} 
               />
 
-              {/* Y-Axis (Customer Count) - FIX APPLIED */}
               <YAxis 
                 dataKey="traffic"
                 domain={[0, 100]} 
@@ -82,22 +75,19 @@ export function FeedbackTraffic() {
                 axisLine={false} 
                 tickLine={false} 
                 
-                // IMPORTANT FIX: Ensure text fill color is explicitly dark
                 tick={{ fill: "#6C6A73", fontSize: 12 }} 
-                width={45} // Increased width for the title
+                width={45} 
                 
-                // Add the Y-Axis title "Customer Count"
                 label={{ 
                   value: 'Customer Count', 
                   angle: -90, 
                   position: 'insideLeft', 
-                  fill: '#2D2A32', // Explicitly set dark fill color for the label
+                  fill: '#2D2A32',
                   style: { textAnchor: 'middle' },
-                  offset: -10 // Adjusted offset to pull the text away from the numbers
+                  offset: -10 
                 }}
               />
 
-              {/* Tooltip for interactivity */}
               <Tooltip content={<CustomTooltip />} />
 
               {/* Area Component */}
@@ -115,7 +105,6 @@ export function FeedbackTraffic() {
           </ResponsiveContainer>
         </div>
         
-        {/* Insight Box */}
         <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-sm">
           <p className="font-semibold text-[#2D2A32]">Peak Hours: 2:00 PM - 4:00 PM</p>
           <p className="text-[#6C6A73]">Consider additional staff during peak times</p>

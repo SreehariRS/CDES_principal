@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useMemo } from "react";
@@ -46,12 +45,12 @@ const MOCK_DATA = {
       { name: "Sun", count: 16 },
     ],
     rating: [
-      { name: "Mon", rating: 8.5 },
+      { name: "Mon", rating: 6.5 },
       { name: "Tue", rating: 8.7 },
-      { name: "Wed", rating: 8.3 },
-      { name: "Thu", rating: 9.0 },
-      { name: "Fri", rating: 9.0 },
-      { name: "Sat", rating: 9.2 },
+      { name: "Wed", rating: 7.3 },
+      { name: "Thu", rating: 8.0 },
+      { name: "Fri", rating: 8.0 },
+      { name: "Sat", rating: 7.2 },
       { name: "Sun", rating: 8.8 },
     ],
   },
@@ -63,7 +62,7 @@ const MOCK_DATA = {
       { name: "Wk 4", count: 150 },
     ],
     rating: [
-      { name: "Wk 1", rating: 8.2 },
+      { name: "Wk 1", rating: 7.2 },
       { name: "Wk 2", rating: 8.5 },
       { name: "Wk 3", rating: 8.4 },
       { name: "Wk 4", rating: 9.1 },
@@ -92,7 +91,8 @@ const CHART_CONFIG = {
       strokeWidth: 2,
     },
   },
-  margin: { top: 10, right: 10, left: 30, bottom: 10 },
+  // UPDATED: Increased top margin from 10 to 40 for top Y-axis padding
+  margin: { top: 40, right: 10, left: 30, bottom: 10 }, 
   cartesianGrid: {
     strokeDasharray: "3 3",
     vertical: false,
@@ -104,15 +104,14 @@ const CHART_CONFIG = {
       fontSize: 12,
     },
   },
- 
   xAxis: {
     week: {
-      height: 30, 
-      interval: 0, 
+      height: 30,
+      interval: 0,
     },
     month: {
       height: 30,
-      interval: 0, 
+      interval: 0,
     },
   },
 };
@@ -139,6 +138,7 @@ const CustomTooltip: React.FC<TooltipProps> = ({ active, payload, label }) => {
 
 const getYAxisConfig = (type: "feedback" | "rating", period: "Week" | "Month") => {
   if (type === "feedback") {
+
     return {
       domain: period === "Week" ? [0, 30] : [0, 160],
       ticks: period === "Week" ? [0, 10, 20, 30] : [0, 40, 80, 120, 160],
@@ -159,7 +159,8 @@ export function TrendsSection() {
     setLoading(true);
     setError(null);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // Simulate network delay
+      await new Promise((resolve) => setTimeout(resolve, 300)); 
       setActivePeriod(period);
     } catch (err) {
       setError("Failed to load trend data. Please try again.");
@@ -180,7 +181,7 @@ export function TrendsSection() {
       };
     }, [activePeriod]);
 
-  // 9. Dynamic Button Class Helper
+  // Dynamic Button Class Helper
   const getButtonClass = (period: "Week" | "Month") =>
     `px-4 py-1 transition-all duration-200 ${
       activePeriod === period
@@ -195,7 +196,7 @@ export function TrendsSection() {
         <h3 className="font-heading text-xl font-bold text-[#2D2A32]">
           Customer Delight Trends
         </h3>
-        
+
         {/* Period Toggle Buttons */}
         <div className="rounded-full border border-[#E5E7EB] p-1 text-sm text-[#6C6A73]">
           <button

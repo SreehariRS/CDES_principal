@@ -2,21 +2,18 @@
 
 import { useState, useEffect } from "react";
 import { ActionSidebar } from "@/components/micropages/ActionSidebar";
-import { ActionSidebar2 } from "@/components/micropages/ActionSidebar2";
-import { ActionSidebar3 } from "@/components/micropages/ActionSidebar3";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
 import { followupRows } from "@/data/followupRows";
+import { getUniqueKey } from "@/utils/reactKeys";
 
-type ActiveModal = "none" | "actionSidebar" | "actionSidebar2" | "actionSidebar3";
+type ActiveModal = "none" | "actionSidebar";
 
 export function FollowupTable() {
   const [activeModal, setActiveModal] = useState<ActiveModal>("none");
-  const [selectedCustomer, setSelectedCustomer] = useState<{ customer: string; rating: number } | null>(null);
   const [selectedDateRange, setSelectedDateRange] = useState("today");
   const [selectedPerPage, setSelectedPerPage] = useState("5");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Calculate pagination values
   const itemsPerPage = parseInt(selectedPerPage, 10);
   const totalItems = followupRows.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -26,20 +23,17 @@ export function FollowupTable() {
   const startItem = totalItems > 0 ? startIndex + 1 : 0;
   const endItem = Math.min(endIndex, totalItems);
 
-  // Reset to page 1 if current page becomes invalid (e.g., after changing items per page or data changes)
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(1);
     }
   }, [totalPages, currentPage]);
 
-  // Reset to page 1 when items per page changes
   const handlePerPageChange = (value: string) => {
     setSelectedPerPage(value);
     setCurrentPage(1);
   };
 
-  // Navigation handlers
   const handlePreviousPage = () => {
     if (currentPage > 1) {
       setCurrentPage(currentPage - 1);
@@ -56,7 +50,6 @@ export function FollowupTable() {
     setCurrentPage(page);
   };
 
-  // Generate page numbers to display
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
     const maxVisible = 5;
@@ -66,19 +59,16 @@ export function FollowupTable() {
     }
     
     if (totalPages <= maxVisible) {
-      // Show all pages if total is less than max visible
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i);
       }
     } else {
-      // Show first page
       pages.push(1);
       
       if (currentPage > 3) {
         pages.push("...");
       }
       
-      // Show pages around current page
       const start = Math.max(2, currentPage - 1);
       const end = Math.min(totalPages - 1, currentPage + 1);
       
@@ -90,7 +80,6 @@ export function FollowupTable() {
         pages.push("...");
       }
       
-      // Show last page
       pages.push(totalPages);
     }
     
@@ -103,16 +92,6 @@ export function FollowupTable() {
 
   const handleCloseModal = () => {
     setActiveModal("none");
-    setSelectedCustomer(null);
-  };
-
-  const handleCustomerSelected = (customer: { customer: string; rating: number }) => {
-    setSelectedCustomer(customer);
-    setActiveModal("actionSidebar2");
-  };
-
-  const handleOpenSummary = () => {
-    setActiveModal("actionSidebar3");
   };
 
   return (
@@ -156,8 +135,8 @@ export function FollowupTable() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
-              {paginatedRows.map((row) => (
-                <tr key={row.customer}>
+              {paginatedRows.map((row, index) => (
+                <tr key={getUniqueKey(row.customer, startIndex + index)}>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
                       <span
@@ -285,28 +264,10 @@ export function FollowupTable() {
               <ActionSidebar
                 variant="modal"
                 onClose={handleCloseModal}
-                onSelectCustomer={handleCustomerSelected}
                 customers={followupRows.map(({ customer, rating }) => ({
                   customer,
                   rating,
                 }))}
-              />
-            )}
-            {activeModal === "actionSidebar2" && (
-              <ActionSidebar2
-                variant="modal"
-                onClose={handleCloseModal}
-                onSave={() => handleOpenSummary()}
-                selectedCustomerName={selectedCustomer?.customer}
-                selectedCustomerRating={selectedCustomer?.rating}
-              />
-            )}
-            {activeModal === "actionSidebar3" && (
-              <ActionSidebar3
-                variant="modal"
-                onClose={handleCloseModal}
-                selectedCustomerName={selectedCustomer?.customer}
-                selectedCustomerRating={selectedCustomer?.rating}
               />
             )}
           </div>

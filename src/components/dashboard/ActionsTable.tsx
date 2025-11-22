@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { ActionSidebarView } from "@/components/micropages/ActionSidebarView";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
+import { getUniqueKey } from "@/utils/reactKeys";
 
 type ActionRow = {
   initials: string;
@@ -92,7 +93,6 @@ export function ActionsTable() {
   const startItem = totalItems > 0 ? startIndex + 1 : 0;
   const endItem = Math.min(endIndex, totalItems);
 
-  // Reset to page 1 if current page becomes invalid (e.g., after changing items per page or data changes)
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(1);
@@ -132,19 +132,16 @@ export function ActionsTable() {
     }
     
     if (totalPages <= maxVisible) {
-      // Show all pages if total is less than max visible
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i);
       }
     } else {
-      // Show first page
       pages.push(1);
       
       if (currentPage > 3) {
         pages.push("...");
       }
       
-      // Show pages around current page
       const start = Math.max(2, currentPage - 1);
       const end = Math.min(totalPages - 1, currentPage + 1);
       
@@ -207,8 +204,8 @@ export function ActionsTable() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
-              {paginatedActions.map((action) => (
-                <tr key={action.customer}>
+              {paginatedActions.map((action, index) => (
+                <tr key={getUniqueKey(action.customer, startIndex + index)}>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
                       <span

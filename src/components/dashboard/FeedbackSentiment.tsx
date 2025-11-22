@@ -7,6 +7,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
+import { getUniqueKey } from "@/utils/reactKeys";
 
 const sentimentData = [
   { label: "Positive", value: 74.2, color: "#3CB371" }, 
@@ -72,9 +73,9 @@ export function FeedbackSentiment() {
         </div>
 
         <div className="w-full mt-4">
-          {sentimentData.map((segment) => (
+          {sentimentData.map((segment, index) => (
             <div
-              key={segment.label}
+              key={getUniqueKey(segment.label, index)}
               className="flex items-center justify-between py-1.5" 
             >
               <div className="flex items-center gap-4"> 
