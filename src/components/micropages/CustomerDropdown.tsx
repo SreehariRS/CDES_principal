@@ -41,15 +41,15 @@ export function CustomerDropdown({ options, selectedOption, placeholder = "Selec
     const selectedRating = selectedOption?.rating;
 
     return (
-        <div className="flex flex-col gap-2 rounded-lg border border-[#D1D5DB] bg-white p-3">
+        <div className="relative w-full">
             <button
                 type="button"
                 onClick={handleToggle}
-                className="flex h-11 items-center justify-between rounded-md border border-transparent px-2 transition-colors hover:border-[#9D4EDD]"
+                className={`flex h-11 w-full items-center rounded-lg border ${isOpen ? "border-[#9D4EDD]" : "border-[#D1D5DB] hover:border-[#9D4EDD]"} bg-white px-3 pr-10 font-body text-left text-sm leading-[1.4] text-[#2D2A32] transition-colors focus:border-[#9D4EDD] focus:outline-none`}
             >
-                <div className="flex items-center gap-2 flex-1">
+                <div className="flex flex-1 items-center gap-2">
                     <span className="text-base leading-[1.5]">👤</span>
-                    <span className="font-body text-sm leading-[1.4] text-[#6C6A73]">
+                    <span className={`${selectedName ? "text-[#2D2A32]" : "text-[#6C6A73]"}`}>
                         {selectedName ? (
                             <>
                                 <span className="text-[#2D2A32]">{selectedName}</span>{" "}
@@ -62,18 +62,20 @@ export function CustomerDropdown({ options, selectedOption, placeholder = "Selec
                         )}
                     </span>
                 </div>
+            </button>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#6C6A73]">
                 <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
                         d={isOpen ? "M5 12.5L10 7.5L15 12.5" : "M5 7.5L10 12.5L15 7.5"}
-                        stroke="#6C6A73"
+                        stroke="currentColor"
                         strokeWidth="1.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                     />
                 </svg>
-            </button>
+            </div>
             {isOpen && (
-                <div className="max-h-48 divide-y divide-[#F1F5F9] overflow-y-auto rounded-md border border-[#F1F5F9]">
+                <div className="absolute left-0 right-0 top-full z-10 mt-2 max-h-48 divide-y divide-[#F1F5F9] overflow-y-auto rounded-lg border border-[#E5E7EB] bg-white shadow-[0px_10px_25px_rgba(0,0,0,0.08)]">
                     {customerOptions.map((customer, index) => (
                         <button
                             key={`${customer.customer}-${customer.rating}-${index}`}

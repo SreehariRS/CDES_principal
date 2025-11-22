@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
 
 type ActionDetails = {
   customer: string;
   rating: string;
   issue: string;
-  staff: string;
-  status: "Resolved" | "In Progress" | "Pending";
+  staff: string; 
+  status: "Resolved" | "In Progress" | "Pending"; 
   duration: string;
 };
 
@@ -19,6 +20,19 @@ type ActionSidebarViewProps = {
   selectedAction?: ActionDetails | null;
 };
 
+// --- Dropdown Options ---
+const SUPERVISOR_OPTIONS = [
+  { label: "Aneesh Kannur", value: "Aneesh Kannur" },
+  { label: "Priya Singh", value: "Priya Singh" },
+  { label: "Vikram Reddy", value: "Vikram Reddy" },
+  { label: "Sneha Menon", value: "Sneha Menon" },
+];
+const STATUS_OPTIONS = [
+  { label: "Pending", value: "Pending" },
+  { label: "In Progress", value: "In Progress" },
+  { label: "Resolved", value: "Resolved" },
+];
+
 export function ActionSidebarView({
   onClose,
   variant = "standalone",
@@ -28,23 +42,38 @@ export function ActionSidebarView({
   const router = useRouter();
   const isModal = variant === "modal";
   const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+  
   const fallbackAction: ActionDetails = useMemo(
     () => ({
       customer: "Rajesh Sharma",
       rating: "4.0",
       issue: "Bill Explanation",
-      staff: "Aneesh Kannur",
-      status: "Pending",
+      staff: "Aneesh Kannur", // Default Supervisor
+      status: "Pending", // Default Status
       duration: "02:30",
     }),
     []
   );
+
   const actionDetails = selectedAction ?? fallbackAction;
   const customerDisplay = selectedCustomerName ?? actionDetails.customer;
+  
+  const [selectedSupervisor, setSelectedSupervisor] = useState(actionDetails.staff);
+  const [selectedStatus, setSelectedStatus] = useState<ActionDetails["status"]>(actionDetails.status);
 
   const handleSave = () => {
+    console.log("Saving action with:", {
+      supervisor: selectedSupervisor,
+      status: selectedStatus,
+    });
+    
     setShowSuccessBanner(true);
-    setTimeout(() => setShowSuccessBanner(false), 3000);
+    setTimeout(() => {
+      setShowSuccessBanner(false);
+      if (isModal && onClose) {
+        onClose();
+      }
+    }, 3000);
   };
 
   const handleClose = () => {
@@ -89,7 +118,6 @@ export function ActionSidebarView({
       <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <div className="flex flex-col gap-2 px-6 pt-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Customer Name</label>
-          {/* Made completely non-editable with no focus, cursor, or interaction */}
           <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
             <span className="font-body text-base leading-[1.21] text-[#5913cb]">
               {customerDisplay}
@@ -99,7 +127,6 @@ export function ActionSidebarView({
 
         <div className="mt-6 flex flex-col gap-2 px-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Critical Rating*</label>
-          {/* Made completely non-editable with no focus, cursor, or interaction */}
           <div className="flex min-h-12 items-center rounded-lg border border-[#5B2D91] bg-[#F8F6FF] px-3 cursor-default select-none">
             <span className="font-body text-base font-bold leading-[1.21] text-[#ff0000]">
               {actionDetails.rating}
@@ -109,7 +136,6 @@ export function ActionSidebarView({
 
         <div className="mt-6 flex flex-col gap-2 px-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Issue Reported</label>
-          {/* Made completely non-editable with no focus, cursor, or interaction */}
           <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
             <span className="font-body text-base leading-[1.21] text-[#5B2D91]">{actionDetails.issue}</span>
           </div>
@@ -117,22 +143,28 @@ export function ActionSidebarView({
 
         <div className="mt-6 flex flex-col gap-2 px-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Supervisor</label>
-          <div className="flex h-12 items-center justify-between rounded-lg border border-[#D1D5DB] bg-white px-3">
-            <span className="font-body text-base leading-[1.21] text-[#2D2A32]">{actionDetails.staff}</span>
-            <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M5 7.5L10 12.5L15 7.5" stroke="#6C6A73" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
+          <SimpleDropdown
+            options={SUPERVISOR_OPTIONS}
+            value={selectedSupervisor}
+            onChange={setSelectedSupervisor}
+            align="left"
+            width="w-full"
+            buttonClassName="w-full justify-between"
+            menuClassName="z-50"
+          />
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Status</label>
-          <div className="flex h-12 items-center justify-between rounded-lg border border-[#D1D5DB] bg-white px-3">
-            <span className="font-body text-base leading-[1.21] text-[#2D2A32]">{actionDetails.status}</span>
-            <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M5 7.5L10 12.5L15 7.5" stroke="#6C6A73" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
+          <SimpleDropdown
+            options={STATUS_OPTIONS}
+            value={selectedStatus}
+            onChange={(value) => setSelectedStatus(value as ActionDetails["status"])}
+            align="left"
+            width="w-full"
+            buttonClassName="w-full justify-between"
+            menuClassName="z-50"
+          />
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">
@@ -203,4 +235,3 @@ export function ActionSidebarView({
     </div>
   );
 }
-

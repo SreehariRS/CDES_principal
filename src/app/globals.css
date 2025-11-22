@@ -137,9 +137,23 @@ body {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+    outline: none;
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  :where(:not(input):not(textarea):not(select)):is(:focus, :focus-visible) {
+    outline: none !important;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    box-shadow: 0 0 #0000 !important;
+  }
+
+  :where(input, textarea, select):is(:focus, :focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }

@@ -1,8 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Formik, Form } from "formik";
 
 import { CustomerDropdown, type CustomerOption } from "./CustomerDropdown";
+import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
+import { getIssueForCustomer } from "@/data/followupRows";
+import { loadActionFormState, saveActionFormState, clearActionFormState } from "@/lib/actionFormStorage";
+import { actionFormValidationSchema, type ActionFormValues } from "@/lib/actionFormValidation";
+
+type StaffOption = {
+    id: string;
+    name: string;
+};
+
+const STAFF_OPTIONS: StaffOption[] = [
+    { id: "staff-1", name: "Alice Johnson" },
+    { id: "staff-2", name: "Bob Smith" },
+    { id: "staff-3", name: "Charlie Brown" },
+];
 
 type ActionSidebarProps = {
     onClose?: () => void;
@@ -14,17 +31,17 @@ type ActionSidebarProps = {
 export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = "standalone" }: ActionSidebarProps) {
     const router = useRouter();
     const isModal = variant === "modal";
+    const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+    const [showActionableInsights, setShowActionableInsights] = useState(false);
+    const [showCopiedText, setShowCopiedText] = useState(false);
 
-    const handleCustomerSelect = (option: CustomerOption) => {
-        if (onSelectCustomer) {
-            onSelectCustomer(option);
-            return;
-        }
-        const params = new URLSearchParams({
-            customer: option.customer,
-            rating: option.rating.toString(),
-        });
-        router.push(`/micropages/action-sidebar2?${params.toString()}`);
+    const getInitialValues = (): ActionFormValues => {
+        const stored = loadActionFormState();
+        return {
+            customer: null,
+            staffId: stored.staffId || "",
+            comments: stored.comments || "",
+        };
     };
 
     const handleClose = () => {
@@ -35,6 +52,57 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
         }
     };
 
+    const handleCopy = async () => {
+        const textToCopy = `• Connect with supervisor for immediate soft skills refresher training
+• Review customer interaction protocols and greeting standards
+• Schedule one-on-one coaching session on professional communication`;
+
+        try {
+            await navigator.clipboard.writeText(textToCopy);
+            setShowCopiedText(true);
+            setTimeout(() => {
+                setShowCopiedText(false);
+            }, 2000);
+        } catch (err) {
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand("copy");
+                setShowCopiedText(true);
+                setTimeout(() => {
+                    setShowCopiedText(false);
+                }, 2000);
+            } catch (err) {
+                console.error("Failed to copy text:", err);
+            }
+            document.body.removeChild(textArea);
+        }
+    };
+
+    const handleGetInsights = () => {
+        setShowActionableInsights(true);
+    };
+
+    const handleSubmit = (values: ActionFormValues) => {
+        saveActionFormState({
+            staffId: values.staffId,
+            comments: values.comments,
+        });
+
+        setShowSuccessBanner(true);
+        clearActionFormState();
+        setTimeout(() => {
+            setShowSuccessBanner(false);
+            if (isModal && onClose) {
+                setTimeout(onClose, 500); 
+            }
+        }, 1000);
+    };
+
     const sidebarClasses = [
         "flex h-[650px] w-[428px] flex-col overflow-hidden rounded-lg bg-white shadow-[0px_10px_40px_rgba(0,0,0,0.3)]",
         isModal ? "max-w-full" : "",
@@ -42,171 +110,311 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
         .filter(Boolean)
         .join(" ");
 
-    const sidebarContent = (
-        <div className={sidebarClasses}>
-            {/* Header Section */}
-            <div className="flex shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-gradient-to-br from-[#7B2CBF] to-[#5A189A] p-5">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path
-                                d="M9 3H4C3.44772 3 3 3.44772 3 4V9C3 9.55228 3.44772 10 4 10H9C9.55228 10 10 9.55228 10 9V4C10 3.44772 9.55228 3 9 3Z"
-                                fill="white"
-                            />
-                            <path
-                                d="M20 3H15C14.4477 3 14 3.44772 14 4V9C14 9.55228 14.4477 10 15 10H20C20.5523 10 21 9.55228 21 9V4C21 3.44772 20.5523 3 20 3Z"
-                                fill="white"
-                            />
-                            <path
-                                d="M9 14H4C3.44772 14 3 14.4477 3 15V20C3 20.5523 3.44772 21 4 21H9C9.55228 21 10 20.5523 10 20V15C10 14.4477 9.55228 14 9 14Z"
-                                fill="white"
-                            />
-                            <path
-                                d="M20 14H15C14.4477 14 14 14.4477 14 15V20C14 20.5523 14.4477 21 15 21H20C20.5523 21 21 20.5523 21 20V15C21 14.4477 20.5523 14 20 14Z"
-                                fill="white"
-                            />
-                        </svg>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <h1 className="font-heading text-lg font-semibold leading-[1.4] text-white">Add New Action</h1>
-                        <p className="font-body text-[13px] leading-[1.4] text-white/80">
-                            Follow-up on low customer ratings
-                        </p>
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    onClick={handleClose}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/20 transition-colors hover:bg-white/30"
-                >
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path
-                            d="M1 1L11 11M11 1L1 11"
-                            stroke="white"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </svg>
-                </button>
+    const successBanner = showSuccessBanner ? (
+        <div className="fixed right-6 top-6 z-[10000] flex w-[360px] items-center gap-3 rounded-lg bg-[#3CB371] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="16" fill="white" />
+                    <path d="M9 16L14 21L23 12" stroke="#3CB371" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
             </div>
-
-            {/* Action ID Section */}
-            <div className="flex shrink-0 items-center border-b border-[rgba(239,183,0,0.2)] bg-[rgba(239,183,0,0.1)] px-6 py-3.5">
-                <div className="flex items-center gap-2">
-                    <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path
-                                d="M8 0L9.5 5L14.5 5.5L10.5 9L12 14L8 11.5L4 14L5.5 9L1.5 5.5L6.5 5L8 0Z"
-                                fill="#EFB700"
-                            />
-                        </svg>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                        <span className="font-body text-sm font-medium leading-[1.4] text-[#2D2A32]">Action ID:</span>
-                        <span className="font-body text-sm font-bold leading-[1.4] text-[#5A189A]">#ACT-003</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* Form Section */}
-            <div className="flex flex-1 flex-col gap-5 overflow-hidden p-6">
-                <div className="flex flex-col gap-2">
-                    <label className="font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
-                        Customer Name*
-                    </label>
-                    <CustomerDropdown options={customers} onSelect={handleCustomerSelect} />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                    <label className="font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
-                        Responsible Staff*
-                    </label>
-                    <div className="flex h-11 items-center justify-between rounded-lg border border-[#D1D5DB] bg-white px-3 transition-colors hover:border-[#9D4EDD]">
-                        <div className="flex items-center gap-2 flex-1">
-                            <span className="text-base leading-[1.5]">🧑‍💼</span>
-                            <span className="font-body text-sm leading-[1.4] text-[#6C6A73]">
-                                Assign staff to resolve issue
-                            </span>
-                        </div>
-                        <svg
-                            className="h-5 w-5 shrink-0"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            <path
-                                d="M5 7.5L10 12.5L15 7.5"
-                                stroke="#6C6A73"
-                                strokeWidth="1.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </svg>
-                    </div>
-                </div>
-
-                <div className="flex flex-col items-end gap-2">
-                    <label className="w-full font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
-                        Comments / Notes
-                    </label>
-                    <div className="relative flex h-[120px] w-full flex-col rounded-lg border border-[#D1D5DB] bg-white transition-colors hover:border-[#9D4EDD]">
-                        <div className="flex flex-1 items-start gap-2 p-3">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base leading-[1.5]">
-                                ✏️
-                            </span>
-                            <span className="flex-1 font-body text-sm leading-[1.4] text-[#ADAEBC]">
-                                Add remarks or Click Insights button
-                            </span>
-                        </div>
-                        <div className="absolute bottom-2.5 right-3 font-body text-xs leading-[1.4] text-[#6C6A73]">
-                            0/300
-                        </div>
-                    </div>
-                    <button className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[#B0A6C2] bg-transparent px-3 py-1.5 font-body text-[13px] font-medium leading-[1.4] text-[#5B2D91] transition-all hover:border-[#5B2D91] hover:bg-[rgba(91,45,145,0.08)]">
-                        <svg
-                            className="h-3 w-3 shrink-0"
-                            viewBox="0 0 12 12"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            <circle cx="6" cy="6" r="5" stroke="#5B2D91" strokeWidth="1.5" fill="none" />
-                            <path d="M6 3V6L8 8" stroke="#5B2D91" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
-                        <span>Get Insights</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* Footer Section */}
-            <div className="flex shrink-0 items-center gap-3 border-t border-[rgba(157,78,221,0.2)] bg-white p-4">
-                <button
-                    type="button"
-                    onClick={handleClose}
-                    className="flex h-12 w-[100px] items-center justify-center rounded-lg border border-[#9D4EDD] bg-transparent font-body text-[15px] font-semibold leading-[1.4] text-[#5A189A] transition-all hover:bg-[rgba(90,24,154,0.08)]"
-                >
-                    Cancel
-                </button>
-                <button className="flex flex-1 items-center justify-center gap-2 rounded-lg border-none bg-gradient-to-br from-[#7B2CBF] to-[#5A189A] px-4 py-3 font-body text-[15px] font-semibold leading-[1.4] text-white transition-opacity hover:opacity-90">
-                    <svg
-                        className="h-4 w-4 shrink-0"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                    >
-                        <path
-                            d="M13.3337 7.33333L8.00033 12.6667L2.66699 7.33333"
-                            stroke="white"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                        <path d="M8 3.33333V12.6667" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-                    </svg>
-                    <span>Save Action</span>
-                </button>
-            </div>
+            <div className="font-heading text-base font-semibold leading-[1.5] text-white">Action saved successfully</div>
         </div>
+    ) : null;
+
+    const sidebarContent = (
+        <Formik
+            initialValues={getInitialValues()}
+            validationSchema={actionFormValidationSchema}
+            onSubmit={handleSubmit}
+            validateOnMount={true}
+        >
+            {({ values, errors, touched, setFieldValue, handleChange, handleBlur, isValid, setTouched, handleSubmit: formikHandleSubmit }) => {
+                const selectedStaff = STAFF_OPTIONS.find((opt) => opt.id === values.staffId) ?? null;
+                const currentIssue = getIssueForCustomer(values.customer?.customer) ?? "Issue details unavailable";
+
+                const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+                    e.preventDefault();
+                    setTouched({
+                        customer: true,
+                        staffId: true,
+                        comments: true,
+                    });
+                    formikHandleSubmit(e);
+                };
+
+                return (
+                    <Form className={sidebarClasses} onSubmit={handleFormSubmit}>
+                        {/* Header Section */}
+                        <div className="relative flex shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-gradient-to-br from-[#7B2CBF] to-[#5A189A] p-5">
+                            <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path
+                                            d="M9 3H4C3.44772 3 3 3.44772 3 4V9C3 9.55228 3.44772 10 4 10H9C9.55228 10 10 9.55228 10 9V4C10 3.44772 9.55228 3 9 3Z"
+                                            fill="white"
+                                        />
+                                        <path
+                                            d="M20 3H15C14.4477 3 14 3.44772 14 4V9C14 9.55228 14.4477 10 15 10H20C20.5523 10 21 9.55228 21 9V4C21 3.44772 20.5523 3 20 3Z"
+                                            fill="white"
+                                        />
+                                        <path
+                                            d="M9 14H4C3.44772 14 3 14.4477 3 15V20C3 20.5523 3.44772 21 4 21H9C9.55228 21 10 20.5523 10 20V15C10 14.4477 9.55228 14 9 14Z"
+                                            fill="white"
+                                        />
+                                        <path
+                                            d="M20 14H15C14.4477 14 14 14.4477 14 15V20C14 20.5523 14.4477 21 15 21H20C20.5523 21 21 20.5523 21 20V15C21 14.4477 20.5523 14 20 14Z"
+                                            fill="white"
+                                        />
+                                    </svg>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <h1 className="font-heading text-lg font-semibold leading-[1.4] text-white">Add New Action</h1>
+                                    <p className="font-body text-[13px] leading-[1.4] text-white/80">
+                                        Follow-up on low customer ratings
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/20 transition-colors hover:bg-white/30"
+                            >
+                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path
+                                        d="M1 1L11 11M11 1L1 11"
+                                        stroke="white"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </button>
+                            {successBanner}
+                        </div>
+
+                        {/* Action ID Section */}
+                        <div className="flex shrink-0 items-center border-b border-[rgba(239,183,0,0.2)] bg-[rgba(239,183,0,0.1)] px-6 py-3.5">
+                            <div className="flex items-center gap-2">
+                                <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path
+                                            d="M8 0L9.5 5L14.5 5.5L10.5 9L12 14L8 11.5L4 14L5.5 9L1.5 5.5L6.5 5L8 0Z"
+                                            fill="#EFB700"
+                                        />
+                                    </svg>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="font-body text-sm font-medium leading-[1.4] text-[#2D2A32]">Action ID:</span>
+                                    <span className="font-body text-sm font-bold leading-[1.4] text-[#5A189A]">#ACT-003</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Form Section */}
+                        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
+                            {/* Customer Name Section */}
+                            <div className="flex flex-col gap-2">
+                                <label className="font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
+                                    Customer Name*
+                                </label>
+                                <CustomerDropdown
+                                    options={customers}
+                                    selectedOption={values.customer}
+                                    onSelect={(option) => {
+                                        setFieldValue("customer", option, true);
+                                    }}
+                                />
+                                {touched.customer && errors.customer && (
+                                    <div className="font-body text-xs leading-[1.4] text-[#DC2626]">
+                                        {typeof errors.customer === "string" ? errors.customer : "Please select a customer."}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Issue Reported Section */}
+                            {values.customer && (
+                                <div className="flex items-start gap-3 rounded-lg border border-[#E0D9F5] bg-[#F8F6FF] p-3">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#F4D0DA] p-1">
+                                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M8 1L9.5 6L14.5 7L10.5 10.5L11.5 15.5L8 13L4.5 15.5L5.5 10.5L1.5 7L6.5 6L8 1Z" fill="#E63946" />
+                                        </svg>
+                                    </div>
+                                    <div className="flex flex-1 flex-col gap-1">
+                                        <div className="font-body text-xs font-medium uppercase leading-[1.2] text-[#6C6C77]">Issue Reported</div>
+                                        <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">{currentIssue}</div>
+                                        <div className="font-body text-xs leading-[1.2] text-[#6C6C77]">Customer rated this area low</div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Responsible Staff Section */}
+                            <div className="flex flex-col gap-2">
+                                <label className="font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
+                                    Responsible Staff*
+                                </label>
+                                <SimpleDropdown
+                                    options={[
+                                        { label: "Assign staff to resolve issue", value: "" },
+                                        ...STAFF_OPTIONS.map((staff) => ({ label: staff.name, value: staff.id })),
+                                    ]}
+                                    value={values.staffId}
+                                    onChange={(value) => {
+                                        setFieldValue("staffId", value, true);
+                                        saveActionFormState({ staffId: value });
+                                    }}
+                                    className="w-full"
+                                    buttonClassName={`w-full justify-between rounded-lg border px-3 py-2 text-sm font-medium text-[#2D2A32] hover:border-[#9D4EDD] ${
+                                        touched.staffId && errors.staffId
+                                            ? "border-[#DC2626]"
+                                            : "border-[#D1D5DB]"
+                                    }`}
+                                    menuClassName="z-50"
+                                    width="w-full"
+                                    align="left"
+                                />
+                                {touched.staffId && errors.staffId && (
+                                    <div className="font-body text-xs leading-[1.4] text-[#DC2626]">{errors.staffId}</div>
+                                )}
+                            </div>
+
+                            {/* Comments / Notes Section */}
+                            <div className="flex flex-col items-end gap-2">
+                                <label htmlFor="comments-textarea" className="w-full font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
+                                    Comments / Notes*
+                                </label>
+                                <div className="relative w-full">
+                                    <textarea
+                                        id="comments-textarea"
+                                        name="comments"
+                                        value={values.comments}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            saveActionFormState({ comments: e.target.value });
+                                        }}
+                                        onBlur={handleBlur}
+                                        maxLength={300}
+                                        placeholder="Add remarks or Click Insights button"
+                                        className={`min-h-[120px] max-h-[250px] w-full resize-y rounded-lg border bg-white p-3 pt-8 font-body text-sm leading-[1.4] text-[#2D2A32] transition-colors focus:outline-none placeholder:text-[#ADAEBC] ${
+                                            touched.comments && errors.comments
+                                                ? "border-[#DC2626] focus:border-[#DC2626]"
+                                                : "border-[#D1D5DB] hover:border-[#9D4EDD] focus:border-[#9D4EDD]"
+                                        }`}
+                                    />
+                                    {/* Placeholder Icon/Text for visual consistency within the textarea area */}
+                                    <div className="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base leading-[1.5] text-[#ADAEBC]">
+                                            ✏️
+                                        </span>
+                                    </div>
+                                    <div className="absolute bottom-2.5 right-3 font-body text-xs leading-[1.4] text-[#6C6A73]">
+                                        {values.comments.length}/300
+                                    </div>
+                                </div>
+                                {touched.comments && errors.comments && (
+                                    <div className="w-full font-body text-xs leading-[1.4] text-[#DC2626]">{errors.comments}</div>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={handleGetInsights}
+                                    className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[#B0A6C2] bg-transparent px-3 py-1.5 font-body text-[13px] font-medium leading-[1.4] text-[#5B2D91] transition-all hover:border-[#5B2D91] hover:bg-[rgba(91,45,145,0.08)]"
+                                >
+                                    <svg
+                                        className="h-3 w-3 shrink-0"
+                                        viewBox="0 0 12 12"
+                                        fill="none"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                    >
+                                        <circle cx="6" cy="6" r="5" stroke="#5B2D91" strokeWidth="1.5" fill="none" />
+                                        <path d="M6 3V6L8 8" stroke="#5B2D91" strokeWidth="1.5" strokeLinecap="round" />
+                                    </svg>
+                                    <span>Get Insights</span>
+                                </button>
+                            </div>
+
+                            {/* Conditionally render the Actionable Insights section */}
+                            {showActionableInsights && (
+                                <div className="relative -mx-1 mt-4 flex flex-col gap-2.5 rounded-lg border border-[#5B2D91] bg-[#F8F6FF] p-4">
+                                    <button
+                                        type="button"
+                                        onClick={handleCopy}
+                                        className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md border-none bg-transparent transition-opacity hover:opacity-70"
+                                    >
+                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M9 7H14C15.1046 7 16 7.89543 16 9V14C16 15.1046 15.1046 16 14 16H9C7.89543 16 7 15.1046 7 14V9C7 7.89543 7.89543 7 9 7Z" stroke="#B0A6C2" strokeWidth="1.5" />
+                                            <path d="M11 10H14" stroke="#B0A6C2" strokeWidth="1.5" strokeLinecap="round" />
+                                            <path d="M11 13H13" stroke="#B0A6C2" strokeWidth="1.5" strokeLinecap="round" />
+                                            <path d="M14 7V6C14 4.89543 14.8954 4 16 4H19C20.1046 4 21 4.89543 21 6V12C21 13.1046 20.1046 14 19 14H17" stroke="#B0A6C2" strokeWidth="1.5" />
+                                        </svg>
+                                    </button>
+                                    {showCopiedText && (
+                                        <div className="absolute right-4 top-12 font-body text-xs font-medium text-[#7B2CBF]">Copied</div>
+                                    )}
+                                    <div className="flex items-start gap-3 pr-10">
+                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#F4D0DA] p-1">
+                                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M8 1L9.5 6L14.5 7L10.5 10.5L11.5 15.5L8 13L4.5 15.5L5.5 10.5L1.5 7L6.5 6L8 1Z" fill="#E63946" />
+                                            </svg>
+                                        </div>
+                                        <div className="flex flex-1 flex-col gap-1">
+                                            <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">Actionable Insights</div>
+                                            <div className="font-body text-xs font-medium leading-[1.2] text-[#6C6C77]">
+                                                Based on the reported issue, do not incur in future.
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="mt-2.5 flex flex-col gap-3 pl-1">
+                                        <div className="flex items-start gap-2">
+                                            <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.2] text-[#2D2A32]">•</span>
+                                            <span className="font-body text-sm leading-[1.2] text-[#2D2A32]">
+                                                Connect with supervisor for immediate soft skills refresher training
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start gap-2">
+                                            <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.2] text-[#2D2A32]">•</span>
+                                            <span className="font-body text-sm leading-[1.2] text-[#2D2A32]">
+                                                Review customer interaction protocols and greeting standards
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start gap-2">
+                                            <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.2] text-[#2D2A32]">•</span>
+                                            <span className="font-body text-sm leading-[1.2] text-[#2D2A32]">
+                                                Schedule one-on-one coaching session on professional communication
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer Section */}
+                        <div className="flex shrink-0 items-center gap-3 border-t border-[rgba(157,78,221,0.2)] bg-white px-5 py-4">
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                className="flex h-11 w-[90px] items-center justify-center rounded-lg border border-[#9D4EDD] bg-transparent font-body text-sm font-semibold leading-[1.2] text-[#5A189A] transition-colors hover:bg-[rgba(90,24,154,0.05)]"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={!isValid}
+                                className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-3 font-body text-sm font-semibold leading-[1.4] text-white transition-opacity ${
+                                    !isValid
+                                        ? "cursor-not-allowed border-[#E5E7EB] bg-gradient-to-br from-[#9CA3AF] to-[#6B7280] opacity-50"
+                                        : "border-[#E5E7EB] bg-gradient-to-br from-[#7B2CBF] via-[#7B2CBF] to-[#5A189A] hover:opacity-90"
+                                }`}
+                            >
+                                <svg className="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M13 6L8 11L3 6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                                <span>Save Action</span>
+                            </button>
+                        </div>
+                    </Form>
+                );
+            }}
+        </Formik>
     );
 
     if (isModal) {
