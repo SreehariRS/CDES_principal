@@ -1,3 +1,6 @@
+"use client";
+
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { ActionsTable } from "@/components/dashboard/ActionsTable";
 import { BrandVisibility } from "@/components/dashboard/BrandVisibility";
 import { ChartSection } from "@/components/dashboard/ChartSection";
@@ -18,35 +21,37 @@ import { SupervisorPerformance } from "@/components/dashboard/SupervisorPerforma
 import { TrendsSection } from "@/components/dashboard/TrendsSection";
 
 export default function Home() {
-    return (
-        <div className="min-h-screen bg-[#F3E9FE] text-[#2D2A32]">
-            <Header />
-            <main className="flex flex-col gap-6 py-6">
-                <InsightsOverview />
-                <StatsCards />
-                <ChartSection />
-                <Section className="grid gap-6 lg:grid-cols-2">
-                    <RatingsComparison />
-                    <SupervisorPerformance />
-                </Section>
-                <FollowupTable />
-                <ActionsTable />
-                <Section className="grid gap-6 lg:grid-cols-2">
-                    <ReviewSharing />
-                    <LoyaltyProgram />
-                </Section>
-                <Section className="grid gap-6 lg:grid-cols-2">
-                    <TrendsSection />
-                    <BrandVisibility />
-                </Section>
-                <LuckyDraw />
-                <Section className="grid gap-6 lg:grid-cols-3">
-                    <CustomerJourneyFunnel />
-                    <FeedbackSentiment />
-                    <FeedbackTraffic />
-                </Section>
-            </main>
-            <DashboardFooter />
-        </div>
-    );
+  return (
+    <AuthGuard>
+      <div className="min-h-screen bg-[#F3E9FE] text-[#2D2A32]">
+        <Header />
+        <main className="flex flex-col gap-6 py-6">
+          <InsightsOverview />
+          <StatsCards />
+          <ChartSection />
+          <Section className="grid gap-6 lg:grid-cols-2">
+            <RatingsComparison />
+            <SupervisorPerformance />
+          </Section>
+          <FollowupTable />
+          <ActionsTable />
+          <Section className="grid gap-6 lg:grid-cols-2">
+            <ReviewSharing />
+            <LoyaltyProgram />
+          </Section>
+          <Section className="grid gap-6 lg:grid-cols-2">
+            <TrendsSection />
+            <BrandVisibility />
+          </Section>
+          <LuckyDraw />
+          <Section className="grid gap-6 lg:grid-cols-3">
+            <CustomerJourneyFunnel />
+            <FeedbackSentiment />
+            <FeedbackTraffic />
+          </Section>
+        </main>
+        <DashboardFooter />
+      </div>
+    </AuthGuard>
+  );
 }

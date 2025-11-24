@@ -1,6 +1,12 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 import { Section } from "./Section";
 
 export function Header() {
+  const { logout, isLoggingOut } = useAuth();
+
   return (
     <header className="border-b border-[#9D4EDD33] bg-white">
       <Section className="py-4">
@@ -52,16 +58,27 @@ export function Header() {
               </svg>
               Last updated: 2 mins ago
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-gradient-to-br from-[#9D4EDD] to-[#7B2CBF] p-[2px]">
-                <div className="h-full w-full rounded-full bg-white/80" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-gradient-to-br from-[#9D4EDD] to-[#7B2CBF] p-[2px]">
+                  <div className="h-full w-full rounded-full bg-white/80" />
+                </div>
+                <div className="flex flex-col leading-tight">
+                  <span className="font-body text-base font-semibold text-[#2D2A32]">
+                    Dhanesh
+                  </span>
+                  <span className="text-xs text-[#6C6A73]">Dealer Principal</span>
+                </div>
               </div>
-              <div className="flex flex-col leading-tight">
-                <span className="font-body text-base font-semibold text-[#2D2A32]">
-                  Dhanesh
-                </span>
-                <span className="text-xs text-[#6C6A73]">Dealer Principal</span>
-              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-[#9D4EDD33] bg-white text-[#7B2CBF] hover:bg-[#F5ECFF]"
+                onClick={logout}
+                disabled={isLoggingOut}
+              >
+                {isLoggingOut ? "Logging out..." : "Logout"}
+              </Button>
             </div>
           </div>
         </div>
