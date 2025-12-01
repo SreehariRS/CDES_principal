@@ -2,24 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Formik, Form } from "formik";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Formik, Form, type FormikHelpers } from "formik";
 
 import { CustomerDropdown, type CustomerOption } from "./CustomerDropdown";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
-import { getIssueForCustomer } from "@/data/followupRows";
+import { useStaffForAssignment } from "@/hooks/action";
 import { loadActionFormState, saveActionFormState, clearActionFormState } from "@/lib/actionFormStorage";
 import { actionFormValidationSchema, type ActionFormValues } from "@/lib/actionFormValidation";
-
-type StaffOption = {
-    id: string;
-    name: string;
-};
-
-const STAFF_OPTIONS: StaffOption[] = [
-    { id: "staff-1", name: "Alice Johnson" },
-    { id: "staff-2", name: "Bob Smith" },
-    { id: "staff-3", name: "Charlie Brown" },
-];
+import { createFollowUpAction } from "@/services/action";
 
 type ActionSidebarProps = {
     onClose?: () => void;
@@ -34,6 +25,21 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
     const [showSuccessBanner, setShowSuccessBanner] = useState(false);
     const [showActionableInsights, setShowActionableInsights] = useState(false);
     const [showCopiedText, setShowCopiedText] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+    const { data: staffMembers = [], isLoading: isStaffLoading, isError: isStaffError } = useStaffForAssignment();
+    const { mutateAsync: createActionMutation, isPending: isSaving } = useMutation({ mutationFn: createFollowUpAction });
+    const hasStaffOptions = staffMembers.length > 0;
+    const staffDropdownOptions = [
+        {
+            label: isStaffLoading ? "Loading staff..." : hasStaffOptions ? "Assign staff to resolve issue" : "No staff available",
+            value: "",
+        },
+        ...staffMembers.map((member) => ({
+            label: member.name || member.email || "Unnamed staff",
+            value: member.id,
+        })),
+    ];
 
     const getInitialValues = (): ActionFormValues => {
         const stored = loadActionFormState();
@@ -87,20 +93,53 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
         setShowActionableInsights(true);
     };
 
-    const handleSubmit = (values: ActionFormValues) => {
-        saveActionFormState({
-            staffId: values.staffId,
-            comments: values.comments,
-        });
+    const handleSubmit = async (values: ActionFormValues, formikHelpers: FormikHelpers<ActionFormValues>) => {
+        if (!values.customer?.id) {
+            setFormError("Please select a customer before saving the action.");
+            return;
+        }
+        if (!values.staffId) {
+            setFormError("Please assign a responsible staff member.");
+            return;
+        }
 
-        setShowSuccessBanner(true);
-        clearActionFormState();
-        setTimeout(() => {
-            setShowSuccessBanner(false);
-            if (isModal && onClose) {
-                setTimeout(onClose, 500); 
-            }
-        }, 1000);
+        setFormError(null);
+
+        const payload = {
+            feedbackId: values.customer.feedbackId ?? values.customer.id,
+            assignedTo: values.staffId,
+            clientId: values.customer.clientId,
+            notes: values.comments.trim() ? values.comments.trim() : undefined,
+            priority: "high" as const,
+        };
+
+        try {
+            await createActionMutation(payload);
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["followUpActions"] }),
+                queryClient.invalidateQueries({ queryKey: ["actions"] }),
+            ]);
+            clearActionFormState();
+            formikHelpers.resetForm({
+                values: {
+                    customer: null,
+                    staffId: "",
+                    comments: "",
+                },
+            });
+            setShowSuccessBanner(true);
+            setTimeout(() => {
+                setShowSuccessBanner(false);
+                if (isModal && onClose) {
+                    setTimeout(onClose, 500);
+                }
+            }, 1000);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "Failed to save action. Please try again.";
+            setFormError(message);
+        } finally {
+            formikHelpers.setSubmitting(false);
+        }
     };
 
     const sidebarClasses = [
@@ -111,14 +150,14 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
         .join(" ");
 
     const successBanner = showSuccessBanner ? (
-        <div className="fixed right-6 top-6 z-[10000] flex w-[360px] items-center gap-3 rounded-lg bg-[#3CB371] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
+        <div className="fixed right-6 top-6 z-10000 flex w-[360px] items-center gap-3 rounded-lg bg-[#3CB371] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center">
                 <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="16" cy="16" r="16" fill="white" />
                     <path d="M9 16L14 21L23 12" stroke="#3CB371" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
             </div>
-            <div className="font-heading text-base font-semibold leading-[1.5] text-white">Action saved successfully</div>
+            <div className="font-heading text-base font-semibold leading-normal text-white">Action saved successfully</div>
         </div>
     ) : null;
 
@@ -129,16 +168,28 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
             onSubmit={handleSubmit}
             validateOnMount={true}
         >
-            {({ values, errors, touched, setFieldValue, handleChange, handleBlur, isValid, setTouched, handleSubmit: formikHandleSubmit }) => {
-                const selectedStaff = STAFF_OPTIONS.find((opt) => opt.id === values.staffId) ?? null;
-                const currentIssue = getIssueForCustomer(values.customer?.customer) ?? "Issue details unavailable";
+            {({
+                values,
+                errors,
+                touched,
+                setFieldValue,
+                handleChange,
+                handleBlur,
+                isValid,
+                setTouched,
+                handleSubmit: formikHandleSubmit,
+                isSubmitting,
+            }) => {
+                const currentIssue = values.customer?.issue ?? "Issue details unavailable";
+                const isSubmitDisabled = !isValid || isSaving || isSubmitting;
+                const submitButtonLabel = isSaving || isSubmitting ? "Saving..." : "Save Action";
 
                 const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
                     e.preventDefault();
                     setTouched({
+                        ...touched,
                         customer: true,
                         staffId: true,
-                        comments: true,
                     });
                     formikHandleSubmit(e);
                 };
@@ -146,7 +197,7 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                 return (
                     <Form className={sidebarClasses} onSubmit={handleFormSubmit}>
                         {/* Header Section */}
-                        <div className="relative flex shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-gradient-to-br from-[#7B2CBF] to-[#5A189A] p-5">
+                        <div className="relative flex shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-linear-to-br from-[#7B2CBF] to-[#5A189A] p-5">
                             <div className="flex items-center gap-3">
                                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20">
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -223,6 +274,10 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     selectedOption={values.customer}
                                     onSelect={(option) => {
                                         setFieldValue("customer", option, true);
+                                        if (onSelectCustomer) {
+                                            onSelectCustomer(option);
+                                        }
+                                        setFormError(null);
                                     }}
                                 />
                                 {touched.customer && errors.customer && (
@@ -254,14 +309,12 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     Responsible Staff*
                                 </label>
                                 <SimpleDropdown
-                                    options={[
-                                        { label: "Assign staff to resolve issue", value: "" },
-                                        ...STAFF_OPTIONS.map((staff) => ({ label: staff.name, value: staff.id })),
-                                    ]}
+                                    options={staffDropdownOptions}
                                     value={values.staffId}
                                     onChange={(value) => {
                                         setFieldValue("staffId", value, true);
                                         saveActionFormState({ staffId: value });
+                                        setFormError(null);
                                     }}
                                     className="w-full"
                                     buttonClassName={`w-full justify-between rounded-lg border px-3 py-2 text-sm font-medium text-[#2D2A32] hover:border-[#9D4EDD] ${
@@ -276,12 +329,20 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                 {touched.staffId && errors.staffId && (
                                     <div className="font-body text-xs leading-[1.4] text-[#DC2626]">{errors.staffId}</div>
                                 )}
+                                {isStaffError && (
+                                    <div className="font-body text-xs leading-[1.4] text-[#DC2626]">Unable to load staff list. Please try again.</div>
+                                )}
+                                {!isStaffLoading && !isStaffError && !hasStaffOptions && (
+                                    <div className="font-body text-xs leading-[1.4] text-[#6C6A73]">
+                                        No staff members are currently available for assignment.
+                                    </div>
+                                )}
                             </div>
 
                             {/* Comments / Notes Section */}
                             <div className="flex flex-col items-end gap-2">
                                 <label htmlFor="comments-textarea" className="w-full font-body text-sm font-semibold leading-[1.4] text-[#2D2A32]">
-                                    Comments / Notes*
+                                    Comments / Notes <span className="font-normal text-[#6C6A73]">(Optional)</span>
                                 </label>
                                 <div className="relative w-full">
                                     <textarea
@@ -291,6 +352,9 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                         onChange={(e) => {
                                             handleChange(e);
                                             saveActionFormState({ comments: e.target.value });
+                                            if (formError) {
+                                                setFormError(null);
+                                            }
                                         }}
                                         onBlur={handleBlur}
                                         maxLength={300}
@@ -303,7 +367,7 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     />
                                     {/* Placeholder Icon/Text for visual consistency within the textarea area */}
                                     <div className="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
-                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base leading-[1.5] text-[#ADAEBC]">
+                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base leading-normal text-[#ADAEBC]">
                                             ✏️
                                         </span>
                                     </div>
@@ -331,6 +395,12 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     <span>Get Insights</span>
                                 </button>
                             </div>
+
+                            {formError && (
+                                <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 font-body text-sm text-[#B91C1C]">
+                                    {formError}
+                                </div>
+                            )}
 
                             {/* Conditionally render the Actionable Insights section */}
                             {showActionableInsights && (
@@ -398,17 +468,17 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                             </button>
                             <button
                                 type="submit"
-                                disabled={!isValid}
+                                disabled={isSubmitDisabled}
                                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-3 font-body text-sm font-semibold leading-[1.4] text-white transition-opacity ${
-                                    !isValid
-                                        ? "cursor-not-allowed border-[#E5E7EB] bg-gradient-to-br from-[#9CA3AF] to-[#6B7280] opacity-50"
-                                        : "border-[#E5E7EB] bg-gradient-to-br from-[#7B2CBF] via-[#7B2CBF] to-[#5A189A] hover:opacity-90"
+                                    isSubmitDisabled
+                                        ? "cursor-not-allowed border-[#E5E7EB] bg-linear-to-br from-[#9CA3AF] to-[#6B7280] opacity-50"
+                                        : "border-[#E5E7EB] bg-linear-to-br from-[#7B2CBF] via-[#7B2CBF] to-[#5A189A] hover:opacity-90"
                                 }`}
                             >
                                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M13 6L8 11L3 6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                 </svg>
-                                <span>Save Action</span>
+                                <span>{submitButtonLabel}</span>
                             </button>
                         </div>
                     </Form>

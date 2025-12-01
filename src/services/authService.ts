@@ -20,7 +20,7 @@ const resolvePayload = <T>(payload: ApiEnvelope<T> | T): T => {
 
 export const login = async (credentials: LoginPayload): Promise<AuthResponse> => {
   const response = await apiClient.post<AuthResponse | ApiEnvelope<AuthResponse>>(
-    "/auth/login",
+    "/auth/login/principal",
     credentials,
   );
 

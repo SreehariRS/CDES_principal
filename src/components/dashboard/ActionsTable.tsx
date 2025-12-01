@@ -3,74 +3,58 @@
 import { useState, useEffect } from "react";
 import { ActionSidebarView } from "@/components/micropages/ActionSidebarView";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
+import { useActions } from "@/hooks/action";
 import { getUniqueKey } from "@/utils/reactKeys";
+import type { ActionItem } from "@/types/followup";
 
-type ActionRow = {
-  initials: string;
-  color: string;
-  customer: string;
-  rating: string;
-  staff: string;
-  status: "Resolved" | "In Progress" | "Pending";
-  duration: string;
-  issue: string;
+type DisplayStatus = "Resolved" | "In Progress" | "Pending";
+
+// Helper function to generate initials from name
+const getInitials = (name: string | null | undefined): string => {
+  if (!name || name === "Nill") return "NA";
+  const names = name.trim().split(" ");
+  if (names.length >= 2) {
+    return (names[0][0] + names[names.length - 1][0]).toUpperCase();
+  }
+  return name.substring(0, 2).toUpperCase();
 };
 
-const actions: ActionRow[] = [
-  {
-    initials: "RS",
-    color: "bg-[#FFE5E8] text-[#E63946]",
-    customer: "Rajesh Sharma",
-    rating: "4.0",
-    staff: "Aneesh Kannur",
-    status: "Resolved",
-    duration: "02:30",
-    issue: "Bill Explanation",
-  },
-  {
-    initials: "AP",
-    color: "bg-[#FFF7E6] text-[#EFB700]",
-    customer: "Anita Patel",
-    rating: "5.5",
-    staff: "Rajesh Kamath",
-    status: "In Progress",
-    duration: "45",
-    issue: "Complaint Resolution",
-  },
-  {
-    initials: "DM",
-    color: "bg-[#FFE5E8] text-[#E63946]",
-    customer: "Divya Menon",
-    rating: "6.0",
-    staff: "Arun Pillai",
-    status: "Pending",
-    duration: "—",
-    issue: "Supervisor Courtesy",
-  },
-  {
-    initials: "KM",
-    color: "bg-[#FFEEDD] text-[#F97316]",
-    customer: "Kavitha Murthy",
-    rating: "5.8",
-    staff: "Vinesh P",
-    status: "In Progress",
-    duration: "01:15",
-    issue: "Clean & Finish",
-  },
-  {
-    initials: "AS",
-    color: "bg-[#FFE5E8] text-[#E63946]",
-    customer: "Arjun Shenoy",
-    rating: "4.5",
-    staff: "Pradeep Kumar",
-    status: "Resolved",
-    duration: "03:20",
-    issue: "You Recommend Us?",
-  },
-  
-];
+// Helper function to get color for avatar based on index
+const getAvatarColor = (index: number): string => {
+  const colors = [
+    "bg-[#FFE5E8] text-[#E63946]",
+    "bg-[#FFF7E6] text-[#EFB700]",
+    "bg-[#E8F9EE] text-[#3CB371]",
+    "bg-[#E8F0FF] text-[#183883]",
+    "bg-[#F3E8FF] text-[#9D4EDD]",
+  ];
+  return colors[index % colors.length];
+};
 
-const statusStyles: Record<ActionRow["status"], string> = {
+// Helper function to handle null/undefined values
+const displayValue = (value: any): string => {
+  return value ?? "Nill";
+};
+
+// Helper function to map API status to display status
+const mapStatus = (status: string | null | undefined): DisplayStatus => {
+  if (!status) return "Pending";
+  const statusLower = status.toLowerCase();
+  if (statusLower === "resolved") return "Resolved";
+  if (statusLower === "in_progress") return "In Progress";
+  return "Pending";
+};
+
+// Helper function to format duration from minutes to HH:MM or display as-is
+const formatDuration = (minutes: number | null | undefined): string => {
+  if (minutes === null || minutes === undefined) return "—";
+  if (minutes < 60) return minutes.toString();
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
+};
+
+const statusStyles: Record<DisplayStatus, string> = {
   Resolved: "bg-[#E8F9EE] text-[#3CB371]",
   "In Progress": "bg-[#FFF7E6] text-[#EFB700]",
   Pending: "bg-[#FFE5E8] text-[#E63946]",
@@ -78,20 +62,24 @@ const statusStyles: Record<ActionRow["status"], string> = {
 
 export function ActionsTable() {
   const [isActionSidebarViewOpen, setIsActionSidebarViewOpen] = useState(false);
-  const [selectedAction, setSelectedAction] = useState<ActionRow | null>(null);
+  const [selectedAction, setSelectedAction] = useState<ActionItem | null>(null);
   const [selectedDateRange, setSelectedDateRange] = useState("today");
-  const [selectedPerPage, setSelectedPerPage] = useState("5");
+  const [selectedPerPage, setSelectedPerPage] = useState("20");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Calculate pagination values
   const itemsPerPage = parseInt(selectedPerPage, 10);
-  const totalItems = actions.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedActions = actions.slice(startIndex, endIndex);
-  const startItem = totalItems > 0 ? startIndex + 1 : 0;
-  const endItem = Math.min(endIndex, totalItems);
+
+  // Fetch data from API
+  const { data, isLoading, error } = useActions({
+    page: currentPage,
+    limit: itemsPerPage,
+  });
+
+  const actionItems = data?.data ?? [];
+  const totalItems = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 0;
+  const startItem = totalItems > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0;
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
@@ -160,7 +148,7 @@ export function ActionsTable() {
     return pages;
   };
 
-  const handleViewUpdate = (action: ActionRow) => {
+  const handleViewUpdate = (action: ActionItem) => {
     setSelectedAction(action);
     setIsActionSidebarViewOpen(true);
   };
@@ -204,38 +192,68 @@ export function ActionsTable() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
-              {paginatedActions.map((action, index) => (
-                <tr key={getUniqueKey(action.customer, startIndex + index)}>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${action.color}`}
-                      >
-                        {action.initials}
-                      </span>
-                      <span className="font-medium text-[#2D2A32]">{action.customer}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 font-semibold text-[#f90404]">{action.rating}</td>
-                  <td className="px-4 py-4 text-[#5b23b5]">{action.staff}</td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[action.status]}`}
-                    >
-                      {action.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">{action.duration}</td>
-                  <td className="px-4 py-4 text-right">
-                    <button
-                      className="rounded-lg border border-[#9D4EDD] px-4 py-2 text-sm font-semibold text-[#9D4EDD]"
-                      onClick={() => handleViewUpdate(action)}
-                    >
-                      View / Update
-                    </button>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-[#6C6A73]">
+                    Loading actions...
                   </td>
                 </tr>
-              ))}
+              ) : error ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-red-600">
+                    Error loading data. Please try again.
+                  </td>
+                </tr>
+              ) : actionItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-[#6C6A73]">
+                    No actions found.
+                  </td>
+                </tr>
+              ) : (
+                actionItems.map((action, index) => {
+                  const customerName = displayValue(action.feedback?.ticket?.ownerName);
+                  const rating = action.feedback?.averageRating ?? 0;
+                  const staffName = displayValue(action.assignedStaff?.name);
+                  const status = mapStatus(action.status);
+                  const duration = formatDuration(action.timeToResolve ?? action.timeToStart);
+
+                  return (
+                    <tr key={getUniqueKey(action.id, index)}>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${getAvatarColor(index)}`}
+                          >
+                            {getInitials(customerName)}
+                          </span>
+                          <span className="font-medium text-[#2D2A32]">{customerName}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 font-semibold text-[#f90404]">
+                        {rating > 0 ? rating.toFixed(1) : "Nill"}
+                      </td>
+                      <td className="px-4 py-4 text-[#5b23b5]">{staffName}</td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[status]}`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">{duration}</td>
+                      <td className="px-4 py-4 text-right">
+                        <button
+                          className="rounded-lg border border-[#9D4EDD] px-4 py-2 text-sm font-semibold text-[#9D4EDD]"
+                          onClick={() => handleViewUpdate(action)}
+                        >
+                          View / Update
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -306,14 +324,21 @@ export function ActionsTable() {
           </div>
         </div>
       </div>
-      {isActionSidebarViewOpen && (
+      {isActionSidebarViewOpen && selectedAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#05031A]/70" onClick={handleCloseActionSidebarView} />
           <div className="relative z-10">
             <ActionSidebarView
               variant="modal"
               onClose={handleCloseActionSidebarView}
-              selectedAction={selectedAction}
+              selectedAction={{
+                customer: displayValue(selectedAction.feedback?.ticket?.ownerName),
+                rating: selectedAction.feedback?.averageRating ? selectedAction.feedback.averageRating.toFixed(1) : "Nill",
+                issue: displayValue(selectedAction.feedback?.category),
+                staff: displayValue(selectedAction.assignedStaff?.name),
+                status: mapStatus(selectedAction.status),
+                duration: formatDuration(selectedAction.timeToResolve ?? selectedAction.timeToStart),
+              }}
             />
           </div>
         </div>

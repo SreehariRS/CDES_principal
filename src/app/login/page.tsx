@@ -199,21 +199,6 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <div className="flex flex-col gap-4 text-sm text-[#4D4658] sm:flex-row sm:items-center sm:justify-between">
-                <label className="inline-flex items-center gap-3">
-                  <input
-                    className="size-4 rounded-md border border-[#C9B3F5] accent-[#9D4EDD]"
-                    type="checkbox"
-                  />
-                  Keep me signed in on this device
-                </label>
-                <Link
-                  href="#"
-                  className="font-semibold text-[#7B2CBF] transition-colors hover:text-[#5F1E94]"
-                >
-                  Forgot password?
-                </Link>
-              </div>
 
               {formError ? (
                 <p className="text-sm font-medium text-red-600" role="alert" aria-live="polite">

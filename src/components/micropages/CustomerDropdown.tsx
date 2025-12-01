@@ -3,16 +3,21 @@
 import { useState } from "react";
 
 export type CustomerOption = {
+    id: string;
     customer: string;
     rating: number;
+    issue?: string | null;
+    feedbackId?: string;
+    clientId?: string;
+    ticketId?: string;
 };
 
 const defaultCustomers: CustomerOption[] = [
-    { customer: "Rajesh Sharma", rating: 4.0 },
-    { customer: "Anita Patel", rating: 5.5 },
-    { customer: "Divya Menon", rating: 6.0 },
-    { customer: "Kavitha Murthy", rating: 5.8 },
-    { customer: "Arjun Shenoy", rating: 4.5 },
+    { id: "default-1", customer: "Rajesh Sharma", rating: 4.0, issue: "Bill Explanation" },
+    { id: "default-2", customer: "Anita Patel", rating: 5.5, issue: "Complaint Resolution" },
+    { id: "default-3", customer: "Divya Menon", rating: 6.0, issue: "Supervisor Courtesy" },
+    { id: "default-4", customer: "Kavitha Murthy", rating: 5.8, issue: "Delayed delivery experience" },
+    { id: "default-5", customer: "Arjun Shenoy", rating: 4.5, issue: "Service center wait time" },
 ];
 
 type CustomerDropdownProps = {

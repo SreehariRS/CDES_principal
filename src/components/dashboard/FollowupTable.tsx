@@ -3,25 +3,58 @@
 import { useState, useEffect } from "react";
 import { ActionSidebar } from "@/components/micropages/ActionSidebar";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
-import { followupRows } from "@/data/followupRows";
+import { useFollowUpActions } from "@/hooks/action";
 import { getUniqueKey } from "@/utils/reactKeys";
+import type { FollowUpAction } from "@/types/followup";
 
 type ActiveModal = "none" | "actionSidebar";
+
+// Helper function to generate initials from name
+const getInitials = (name: string | null | undefined): string => {
+  if (!name || name === "Nill") return "NA";
+  const names = name.trim().split(" ");
+  if (names.length >= 2) {
+    return (names[0][0] + names[names.length - 1][0]).toUpperCase();
+  }
+  return name.substring(0, 2).toUpperCase();
+};
+
+// Helper function to get color for avatar based on index
+const getAvatarColor = (index: number): string => {
+  const colors = [
+    "bg-[#FFE5E8] text-[#E63946]",
+    "bg-[#FFF7E6] text-[#EFB700]",
+    "bg-[#E8F9EE] text-[#3CB371]",
+    "bg-[#E8F0FF] text-[#183883]",
+    "bg-[#F3E8FF] text-[#9D4EDD]",
+  ];
+  return colors[index % colors.length];
+};
+
+// Helper function to handle null/undefined values
+const displayValue = (value: any): string => {
+  return value ?? "Nill";
+};
 
 export function FollowupTable() {
   const [activeModal, setActiveModal] = useState<ActiveModal>("none");
   const [selectedDateRange, setSelectedDateRange] = useState("today");
-  const [selectedPerPage, setSelectedPerPage] = useState("5");
+  const [selectedPerPage, setSelectedPerPage] = useState("20");
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = parseInt(selectedPerPage, 10);
-  const totalItems = followupRows.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedRows = followupRows.slice(startIndex, endIndex);
-  const startItem = totalItems > 0 ? startIndex + 1 : 0;
-  const endItem = Math.min(endIndex, totalItems);
+
+  // Fetch data from API
+  const { data, isLoading, error } = useFollowUpActions({
+    page: currentPage,
+    limit: itemsPerPage,
+  });
+
+  const followupActions = data?.data ?? [];
+  const totalItems = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 0;
+  const startItem = totalItems > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0;
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
@@ -128,65 +161,93 @@ export function FollowupTable() {
             <thead className="text-xs uppercase tracking-wide text-[#6C6A73]">
               <tr>
                 <th className="px-4 py-3">Customer Name</th>
-                <th className="px-4 py-3">Mobile Number</th>
+                <th className="px-4 py-3">Vehicle Reg</th>
                 <th className="px-4 py-3">Supervisor</th>
                 <th className="px-4 py-3">Rating</th>
                 <th className="px-4 py-3">Issue Reported</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
-              {paginatedRows.map((row, index) => (
-                <tr key={getUniqueKey(row.customer, startIndex + index)}>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${row.color}`}
-                      >
-                        {row.initials}
-                      </span>
-                      <span className="font-medium text-[#2D2A32]">{row.customer}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 font-mono text-sm text-[#6C6A73]">{row.phone}</td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-full bg-gradient-to-br from-[#9D4EDD] to-[#7B2CBF]" />
-                      <span className="text-sm text-[#2D2A32]">{row.supervisor}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="flex text-base text-[#EFB700]">
-                        {Array.from({ length: 5 }).map((_, index) => (
-                          <span key={index} className={index < row.rating ? "opacity-100" : "opacity-30"}>
-                            ★
-                          </span>
-                        ))}
-                      </div>
-                      <span className="font-semibold text-[#2D2A32]">
-                        {row.rating.toFixed(1)}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2 text-[#6C6A73]">
-                      <svg
-                        className="h-4 w-4"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M11.5 10.5L15 14L13.5 15.5L10 12L11.5 10.5ZM6.5 11C8.43 11 10 9.43 10 7.5C10 5.57 8.43 4 6.5 4C4.57 4 3 5.57 3 7.5C3 9.43 4.57 11 6.5 11Z"
-                          fill="#6C6A73"
-                        />
-                      </svg>
-                      {row.issue}
-                    </div>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-[#6C6A73]">
+                    Loading follow-up actions...
                   </td>
                 </tr>
-              ))}
+              ) : error ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-red-600">
+                    Error loading data. Please try again.
+                  </td>
+                </tr>
+              ) : followupActions.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-[#6C6A73]">
+                    No follow-up actions found.
+                  </td>
+                </tr>
+              ) : (
+                followupActions.map((action, index) => {
+                  const ownerName = displayValue(action.ticket?.ownerName);
+                  const vehicleReg = displayValue(action.ticket?.vehicleReg);
+                  const supervisorName = displayValue(action.ticket?.supervisor?.name);
+                  const rating = action.averageRating ?? 0;
+                  const comment = displayValue(action.comment);
+
+                  return (
+                    <tr key={getUniqueKey(action.id, index)}>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${getAvatarColor(index)}`}
+                          >
+                            {getInitials(ownerName)}
+                          </span>
+                          <span className="font-medium text-[#2D2A32]">{ownerName}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 font-mono text-sm text-[#6C6A73]">{vehicleReg}</td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-[#9D4EDD] to-[#7B2CBF]" />
+                          <span className="text-sm text-[#2D2A32]">{supervisorName}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-2">
+                          <div className="flex text-base text-[#EFB700]">
+                            {Array.from({ length: 5 }).map((_, starIndex) => (
+                              <span key={starIndex} className={starIndex < Math.floor(rating) ? "opacity-100" : "opacity-30"}>
+                                ★
+                              </span>
+                            ))}
+                          </div>
+                          <span className="font-semibold text-[#2D2A32]">
+                            {rating > 0 ? rating.toFixed(1) : "Nill"}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-2 text-[#6C6A73]">
+                          <svg
+                            className="h-4 w-4"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M11.5 10.5L15 14L13.5 15.5L10 12L11.5 10.5ZM6.5 11C8.43 11 10 9.43 10 7.5C10 5.57 8.43 4 6.5 4C4.57 4 3 5.57 3 7.5C3 9.43 4.57 11 6.5 11Z"
+                              fill="#6C6A73"
+                            />
+                          </svg>
+                          {comment}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -260,16 +321,21 @@ export function FollowupTable() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#05031A]/70" onClick={handleCloseModal} />
           <div className="relative z-10">
-            {activeModal === "actionSidebar" && (
-              <ActionSidebar
-                variant="modal"
-                onClose={handleCloseModal}
-                customers={followupRows.map(({ customer, rating }) => ({
-                  customer,
-                  rating,
-                }))}
-              />
-            )}
+              {activeModal === "actionSidebar" && (
+                <ActionSidebar
+                  variant="modal"
+                  onClose={handleCloseModal}
+                  customers={followupActions.map((action) => ({
+                    id: action.id,
+                    feedbackId: action.id,
+                    customer: displayValue(action.ticket?.ownerName),
+                    rating: action.averageRating ?? 0,
+                    issue: action.category ?? action.comment ?? "Issue details unavailable",
+                    clientId: action.ticket?.clientId ?? action.clientId,
+                    ticketId: action.ticketId,
+                  }))}
+                />
+              )}
           </div>
         </div>
       )}

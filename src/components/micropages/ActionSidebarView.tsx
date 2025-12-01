@@ -214,7 +214,7 @@ export function ActionSidebarView({
         <button
           type="button"
           onClick={handleSave}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-gradient-to-br from-[rgba(123,44,191,1)] via-[rgba(123,44,191,1)] to-[rgba(90,24,154,1)] px-4 py-3 font-body text-base font-semibold leading-[1.5] text-white hover:opacity-90"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-linear-to-br from-[rgba(123,44,191,1)] via-[rgba(123,44,191,1)] to-[rgba(90,24,154,1)] px-4 py-3 font-body text-base font-semibold leading-[1.5] text-white hover:opacity-90"
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 14 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M7 4L7 20M3 10L7 14L11 10" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
