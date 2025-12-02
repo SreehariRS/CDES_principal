@@ -14,6 +14,7 @@ export interface Ticket {
 
 export interface FollowUpAction {
   id: string;
+  feedbackId: string;
   averageRating: number;
   category: string;
   comment: string;
@@ -21,6 +22,8 @@ export interface FollowUpAction {
   ticketId: string;
   ticket: Ticket;
   clientId?: string;
+  questionKeyword?: string;
+  questionKey?: string;
 }
 
 export interface FollowUpActionsResponse {
@@ -34,6 +37,8 @@ export interface FollowUpActionsResponse {
 export interface FollowUpActionsParams {
   page?: number;
   limit?: number;
+  startDate?: string;
+  endDate?: string;
 }
 
 // Actions List Types
@@ -106,5 +111,25 @@ export interface CreateActionPayload {
   notes?: string;
   clientId?: string;
   priority?: "low" | "medium" | "high";
+  questionKey: string;
 }
 
+export type ActionStatus = "pending" | "in_progress" | "resolved" | "cancelled";
+
+export interface UpdateActionStatusPayload {
+  status: ActionStatus;
+  resolution?: string;
+  cancellationReason?: string;
+}
+
+export interface ActionStatusResponse {
+  id: string;
+  status: string;
+  startedAt: string | null;
+  resolvedAt: string | null;
+  cancelledAt: string | null;
+  timeToStart: number | null;
+  timeToResolve: number | null;
+  resolution: string | null;
+  cancellationReason: string | null;
+}

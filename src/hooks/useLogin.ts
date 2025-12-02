@@ -20,6 +20,10 @@ export const useLogin = () => {
         });
       }
 
+      if (data.staff) {
+        tokenStorage.setUser(data.staff);
+      }
+
       router.replace("/");
     },
   });

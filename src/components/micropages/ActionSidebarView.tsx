@@ -1,79 +1,123 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState, useEffect } from "react";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
-
-type ActionDetails = {
-  customer: string;
-  rating: string;
-  issue: string;
-  staff: string; 
-  status: "Resolved" | "In Progress" | "Pending"; 
-  duration: string;
-};
+import { useUpdateActionStatus } from "@/hooks/action";
+import { useStaffForAssignment } from "@/hooks/action";
+import type { ActionItem } from "@/types/followup";
+import type { ActionStatus } from "@/types/followup";
 
 type ActionSidebarViewProps = {
   onClose?: () => void;
   variant?: "standalone" | "modal";
-  selectedCustomerName?: string | null;
-  selectedAction?: ActionDetails | null;
+  action: ActionItem;
 };
 
-// --- Dropdown Options ---
-const SUPERVISOR_OPTIONS = [
-  { label: "Aneesh Kannur", value: "Aneesh Kannur" },
-  { label: "Priya Singh", value: "Priya Singh" },
-  { label: "Vikram Reddy", value: "Vikram Reddy" },
-  { label: "Sneha Menon", value: "Sneha Menon" },
-];
+// Status mapping helpers
+const mapApiStatusToDisplay = (status: string): string => {
+  const statusMap: Record<string, string> = {
+    pending: "Pending",
+    in_progress: "In Progress",
+    resolved: "Resolved",
+    cancelled: "Cancelled",
+  };
+  return statusMap[status.toLowerCase()] || "Pending";
+};
+
+const mapDisplayStatusToApi = (status: string): ActionStatus => {
+  const statusMap: Record<string, ActionStatus> = {
+    "Pending": "pending",
+    "In Progress": "in_progress",
+    "Resolved": "resolved",
+    "Cancelled": "cancelled",
+  };
+  return statusMap[status] || "pending";
+};
+
 const STATUS_OPTIONS = [
   { label: "Pending", value: "Pending" },
   { label: "In Progress", value: "In Progress" },
   { label: "Resolved", value: "Resolved" },
+  { label: "Cancelled", value: "Cancelled"},
 ];
 
 export function ActionSidebarView({
   onClose,
   variant = "standalone",
-  selectedCustomerName,
-  selectedAction,
+  action,
 }: ActionSidebarViewProps) {
   const router = useRouter();
   const isModal = variant === "modal";
   const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   
-  const fallbackAction: ActionDetails = useMemo(
-    () => ({
-      customer: "Rajesh Sharma",
-      rating: "4.0",
-      issue: "Bill Explanation",
-      staff: "Aneesh Kannur", // Default Supervisor
-      status: "Pending", // Default Status
-      duration: "02:30",
-    }),
-    []
-  );
+  const [selectedSupervisor, setSelectedSupervisor] = useState(action.assignedStaff?.name || "");
+  const [selectedStatus, setSelectedStatus] = useState(mapApiStatusToDisplay(action.status));
+  const [resolution, setResolution] = useState(action.resolution || "");
+  const [cancellationReason, setCancellationReason] = useState(action.cancellationReason || "");
 
-  const actionDetails = selectedAction ?? fallbackAction;
-  const customerDisplay = selectedCustomerName ?? actionDetails.customer;
-  
-  const [selectedSupervisor, setSelectedSupervisor] = useState(actionDetails.staff);
-  const [selectedStatus, setSelectedStatus] = useState<ActionDetails["status"]>(actionDetails.status);
+  const { data: staffMembers = [], isLoading: isStaffLoading } = useStaffForAssignment();
+  const { mutateAsync: updateStatus, isPending: isUpdating } = useUpdateActionStatus();
 
-  const handleSave = () => {
-    console.log("Saving action with:", {
-      supervisor: selectedSupervisor,
-      status: selectedStatus,
-    });
-    
-    setShowSuccessBanner(true);
-    setTimeout(() => {
-      setShowSuccessBanner(false);
-      if (isModal && onClose) {
-        onClose();
-      }
-    }, 3000);
+  const supervisorOptions = [
+    { label: isStaffLoading ? "Loading..." : "Select supervisor", value: "" },
+    ...staffMembers.map((member) => ({
+      label: member.name || member.email || "Unnamed staff",
+      value: member.id,
+    })),
+  ];
+
+  // Reset fields when status changes
+  useEffect(() => {
+    if (selectedStatus !== "Resolved") {
+      setResolution("");
+    }
+    if (selectedStatus !== "Cancelled") {
+      setCancellationReason("");
+    }
+  }, [selectedStatus]);
+
+  const handleSave = async () => {
+    setFormError(null);
+
+    // Validation
+    if (selectedStatus === "Resolved" && !resolution.trim()) {
+      setFormError("Resolution is required when marking as resolved.");
+      return;
+    }
+
+    if (selectedStatus === "Cancelled" && !cancellationReason.trim()) {
+      setFormError("Cancellation reason is required when marking as cancelled.");
+      return;
+    }
+
+    const payload: any = {
+      status: mapDisplayStatusToApi(selectedStatus),
+    };
+
+    if (selectedStatus === "Resolved") {
+      payload.resolution = resolution.trim();
+    }
+
+    if (selectedStatus === "Cancelled") {
+      payload.cancellationReason = cancellationReason.trim();
+    }
+
+    try {
+      await updateStatus({ id: action.id, payload });
+      
+      setShowSuccessBanner(true);
+      setTimeout(() => {
+        setShowSuccessBanner(false);
+        if (isModal && onClose) {
+          setTimeout(onClose, 500);
+        }
+      }, 1000);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to update action. Please try again.";
+      setFormError(message);
+    }
   };
 
   const handleClose = () => {
@@ -84,6 +128,10 @@ export function ActionSidebarView({
     }
   };
 
+  const customerName = action.feedback?.ticket?.ownerName || "N/A";
+  const rating = action.feedback?.averageRating?.toFixed(1) || "N/A";
+  const issue = action.feedback?.category || action.feedback?.comment || "N/A";
+
   const successBanner = showSuccessBanner ? (
     <div className="fixed right-6 top-6 z-[10000] flex w-[360px] items-center gap-3 rounded-lg bg-[#3CB371] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center">
@@ -92,7 +140,7 @@ export function ActionSidebarView({
           <path d="M9 16L14 21L23 12" stroke="#3CB371" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
-      <div className="font-body text-base font-semibold leading-[1.5] text-white">Action saved successfully</div>
+      <div className="font-body text-base font-semibold leading-[1.5] text-white">Action updated successfully</div>
     </div>
   ) : null;
 
@@ -101,7 +149,7 @@ export function ActionSidebarView({
       <div className="relative flex shrink-0 items-start justify-between border-b border-[#E5E7EB] bg-gradient-to-br from-[rgba(123,44,191,1)] via-[rgba(123,44,191,1)] to-[rgba(90,24,154,1)] p-6">
         <div className="flex flex-col gap-2.5">
           <div className="text-[11px] leading-[1.4] text-white/80">ACTION DETAILS</div>
-          <h1 className="font-body text-lg font-semibold leading-[1.4] text-white">{customerDisplay}</h1>
+          <h1 className="font-body text-lg font-semibold leading-[1.4] text-white">{customerName}</h1>
         </div>
         <button
           type="button"
@@ -120,7 +168,7 @@ export function ActionSidebarView({
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Customer Name</label>
           <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
             <span className="font-body text-base leading-[1.21] text-[#5913cb]">
-              {customerDisplay}
+              {customerName}
             </span>
           </div>
         </div>
@@ -129,7 +177,7 @@ export function ActionSidebarView({
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Critical Rating*</label>
           <div className="flex min-h-12 items-center rounded-lg border border-[#5B2D91] bg-[#F8F6FF] px-3 cursor-default select-none">
             <span className="font-body text-base font-bold leading-[1.21] text-[#ff0000]">
-              {actionDetails.rating}
+              {rating}
             </span>
           </div>
         </div>
@@ -137,29 +185,25 @@ export function ActionSidebarView({
         <div className="mt-6 flex flex-col gap-2 px-6">
           <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Issue Reported</label>
           <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
-            <span className="font-body text-base leading-[1.21] text-[#5B2D91]">{actionDetails.issue}</span>
+            <span className="font-body text-base leading-[1.21] text-[#5B2D91]">{issue}</span>
           </div>
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">
-          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Supervisor</label>
-          <SimpleDropdown
-            options={SUPERVISOR_OPTIONS}
-            value={selectedSupervisor}
-            onChange={setSelectedSupervisor}
-            align="left"
-            width="w-full"
-            buttonClassName="w-full justify-between"
-            menuClassName="z-50"
-          />
+          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Assigned Staff</label>
+          <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
+            <span className="font-body text-base leading-[1.21] text-[#5913cb]">
+              {action.assignedStaff?.name || action.assignedStaff?.email || "N/A"}
+            </span>
+          </div>
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">
-          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Status</label>
+          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Status*</label>
           <SimpleDropdown
             options={STATUS_OPTIONS}
             value={selectedStatus}
-            onChange={(value) => setSelectedStatus(value as ActionDetails["status"])}
+            onChange={(value) => setSelectedStatus(value)}
             align="left"
             width="w-full"
             buttonClassName="w-full justify-between"
@@ -167,59 +211,73 @@ export function ActionSidebarView({
           />
         </div>
 
-        <div className="mt-6 flex flex-col gap-2 px-6">
-          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Comments / Notes</label>
-          <div className="flex min-h-[146px] flex-col rounded-lg border border-[#D1D5DB] bg-white p-3.5">
-            <div className="flex flex-col gap-3 pl-1">
-              <div className="flex items-start gap-2">
-                <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.21] text-[#2D2A32]">•</span>
-                <span className="font-body text-sm leading-[1.21] text-[#2D2A32]">
-                  Connect with supervisor for immediate soft skills refresher training
-                </span>
-              </div>
-              <div className="flex items-start gap-2">
-                <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.21] text-[#2D2A32]">•</span>
-                <span className="font-body text-sm leading-[1.21] text-[#2D2A32]">
-                  Review customer interaction protocols and greeting standards
-                </span>
-              </div>
-              <div className="flex items-start gap-2">
-                <span className="shrink-0 -mt-0.5 font-body text-sm font-bold leading-[1.21] text-[#2D2A32]">•</span>
-                <span className="font-body text-sm leading-[1.21] text-[#2D2A32]">
-                  Schedule one-on-one coaching session on professional communication
-                </span>
-              </div>
+        {selectedStatus === "Resolved" && (
+          <div className="mt-6 flex flex-col gap-2 px-6">
+            <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">
+              Resolution* <span className="text-xs font-normal text-[#6C6A73]">(Required for resolved status)</span>
+            </label>
+            <textarea
+              value={resolution}
+              onChange={(e) => setResolution(e.target.value)}
+              maxLength={500}
+              placeholder="Describe the resolution..."
+              className="min-h-[120px] rounded-lg border border-[#D1D5DB] bg-white p-3 font-body text-sm leading-[1.4] text-[#2D2A32] focus:border-[#9D4EDD] focus:outline-none placeholder:text-[#ADAEBC]"
+            />
+            <div className="text-right text-xs text-[#6C6A73]">{resolution.length}/500</div>
+          </div>
+        )}
+
+        {selectedStatus === "Cancelled" && (
+          <div className="mt-6 flex flex-col gap-2 px-6">
+            <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">
+              Cancellation Reason* <span className="text-xs font-normal text-[#6C6A73]">(Required for cancelled status)</span>
+            </label>
+            <textarea
+              value={cancellationReason}
+              onChange={(e) => setCancellationReason(e.target.value)}
+              maxLength={500}
+              placeholder="Explain why this action was cancelled..."
+              className="min-h-[120px] rounded-lg border border-[#D1D5DB] bg-white p-3 font-body text-sm leading-[1.4] text-[#2D2A32] focus:border-[#9D4EDD] focus:outline-none placeholder:text-[#ADAEBC]"
+            />
+            <div className="text-right text-xs text-[#6C6A73]">{cancellationReason.length}/500</div>
+          </div>
+        )}
+
+        {action.notes && (
+          <div className="mt-6 flex flex-col gap-2 px-6">
+            <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Notes</label>
+            <div className="flex min-h-[100px] flex-col rounded-lg border border-[#D1D5DB] bg-white p-3">
+              <span className="font-body text-sm leading-[1.4] text-[#2D2A32]">{action.notes}</span>
             </div>
           </div>
-        </div>
+        )}
 
-        <div className="mt-6 flex flex-col gap-2 px-6">
-          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">
-            Time Taken since the problem reported
-          </label>
-          <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3">
-            <span className="font-body text-base leading-[1.21] text-[#5A189A]">{actionDetails.duration}</span>
+        {formError && (
+          <div className="mt-6 mx-6 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 font-body text-sm text-[#B91C1C]">
+            {formError}
           </div>
-        </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-3 border-t border-[rgba(157,78,221,0.2)] bg-white p-6">
         <button
           type="button"
           onClick={handleClose}
-          className="flex h-12 w-[102px] items-center justify-center rounded-lg border border-[#9D4EDD] bg-transparent font-body text-base font-semibold leading-[1.21] text-[#5A189A] hover:bg-[rgba(90,24,154,0.05)]"
+          disabled={isUpdating}
+          className="flex h-12 w-[102px] items-center justify-center rounded-lg border border-[#9D4EDD] bg-transparent font-body text-base font-semibold leading-[1.21] text-[#5A189A] hover:bg-[rgba(90,24,154,0.05)] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={handleSave}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-linear-to-br from-[rgba(123,44,191,1)] via-[rgba(123,44,191,1)] to-[rgba(90,24,154,1)] px-4 py-3 font-body text-base font-semibold leading-[1.5] text-white hover:opacity-90"
+          disabled={isUpdating}
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-linear-to-br from-[rgba(123,44,191,1)] via-[rgba(123,44,191,1)] to-[rgba(90,24,154,1)] px-4 py-3 font-body text-base font-semibold leading-[1.5] text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 14 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M7 4L7 20M3 10L7 14L11 10" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span>Save Action</span>
+          <span>{isUpdating ? "Saving..." : "Save Action"}</span>
         </button>
       </div>
     </div>

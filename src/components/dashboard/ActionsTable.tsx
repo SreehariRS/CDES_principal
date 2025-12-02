@@ -7,7 +7,7 @@ import { useActions } from "@/hooks/action";
 import { getUniqueKey } from "@/utils/reactKeys";
 import type { ActionItem } from "@/types/followup";
 
-type DisplayStatus = "Resolved" | "In Progress" | "Pending";
+type DisplayStatus = "Resolved" | "In Progress" | "Pending" | "Cancelled";
 
 // Helper function to generate initials from name
 const getInitials = (name: string | null | undefined): string => {
@@ -42,6 +42,7 @@ const mapStatus = (status: string | null | undefined): DisplayStatus => {
   const statusLower = status.toLowerCase();
   if (statusLower === "resolved") return "Resolved";
   if (statusLower === "in_progress") return "In Progress";
+  if (statusLower === "cancelled") return "Cancelled";
   return "Pending";
 };
 
@@ -58,6 +59,7 @@ const statusStyles: Record<DisplayStatus, string> = {
   Resolved: "bg-[#E8F9EE] text-[#3CB371]",
   "In Progress": "bg-[#FFF7E6] text-[#EFB700]",
   Pending: "bg-[#FFE5E8] text-[#E63946]",
+  Cancelled: "bg-[#F3F4F6] text-[#6B7280]",
 };
 
 export function ActionsTable() {
@@ -166,7 +168,7 @@ export function ActionsTable() {
             <h3 className="font-heading text-xl font-bold text-[#2D2A32]">
               Actions Taken on Low Ratings
             </h3>
-            <SimpleDropdown
+            {/* <SimpleDropdown
               options={[
                 { label: "Today", value: "today" },
                 { label: "Yesterday", value: "yesterday" },
@@ -175,7 +177,7 @@ export function ActionsTable() {
               ]}
               value={selectedDateRange}
               onChange={setSelectedDateRange}
-            />
+            /> */}
           </div>
         </div>
 
@@ -331,14 +333,7 @@ export function ActionsTable() {
             <ActionSidebarView
               variant="modal"
               onClose={handleCloseActionSidebarView}
-              selectedAction={{
-                customer: displayValue(selectedAction.feedback?.ticket?.ownerName),
-                rating: selectedAction.feedback?.averageRating ? selectedAction.feedback.averageRating.toFixed(1) : "Nill",
-                issue: displayValue(selectedAction.feedback?.category),
-                staff: displayValue(selectedAction.assignedStaff?.name),
-                status: mapStatus(selectedAction.status),
-                duration: formatDuration(selectedAction.timeToResolve ?? selectedAction.timeToStart),
-              }}
+              action={selectedAction}
             />
           </div>
         </div>

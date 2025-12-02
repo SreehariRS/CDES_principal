@@ -15,7 +15,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Customer Delight Experience System",
+  title: "Principal dashboard",
   description: "Principal dashboard migrated to Next.js with Tailwind CSS",
 };
 

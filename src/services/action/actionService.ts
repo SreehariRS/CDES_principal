@@ -12,12 +12,20 @@ import type { AssignmentStaff } from "@/types/staff";
 export const getFollowUpActions = async (
   params: FollowUpActionsParams = {}
 ): Promise<FollowUpActionsResponse> => {
-  const { page = 1, limit = 20 } = params;
+  const { page = 1, limit = 20, startDate, endDate } = params;
+
+  const queryParams: any = { page, limit };
+  if (startDate) {
+    queryParams.startDate = startDate;
+  }
+  if (endDate) {
+    queryParams.endDate = endDate;
+  }
 
   const response = await apiClient.get<FollowUpActionsResponse>(
     "/follow-up/requiring-action",
     {
-      params: { page, limit },
+      params: queryParams,
     }
   );
 
@@ -61,3 +69,13 @@ export const getStaffForAssignment = async (): Promise<AssignmentStaff[]> => {
   return response.data.staff ?? [];
 };
 
+export const updateActionStatus = async (
+  id: string,
+  payload: import("@/types/followup").UpdateActionStatusPayload
+): Promise<import("@/types/followup").ActionStatusResponse> => {
+  const response = await apiClient.patch<import("@/types/followup").ActionStatusResponse>(
+    `/follow-up/actions/${id}/status`,
+    payload
+  );
+  return response.data;
+};

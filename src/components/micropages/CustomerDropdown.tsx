@@ -10,6 +10,8 @@ export type CustomerOption = {
     feedbackId?: string;
     clientId?: string;
     ticketId?: string;
+    questionKeyword?: string;
+    questionKey?: string;
 };
 
 const defaultCustomers: CustomerOption[] = [

@@ -1,7 +1,8 @@
-import type { AuthTokens } from "@/types/auth";
+import type { AuthTokens, Staff } from "@/types/auth";
 
 const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
+const USER_KEY = "user";
 
 const isBrowser = () => typeof window !== "undefined";
 
@@ -46,9 +47,17 @@ export const tokenStorage = {
     setItem(ACCESS_TOKEN_KEY, accessToken);
     setItem(REFRESH_TOKEN_KEY, refreshToken);
   },
+  getUser: (): Staff | null => {
+    const userStr = getItem(USER_KEY);
+    return userStr ? JSON.parse(userStr) : null;
+  },
+  setUser: (user: Staff) => {
+    setItem(USER_KEY, JSON.stringify(user));
+  },
   clearTokens: () => {
     removeItem(ACCESS_TOKEN_KEY);
     removeItem(REFRESH_TOKEN_KEY);
+    removeItem(USER_KEY);
   },
 };
 

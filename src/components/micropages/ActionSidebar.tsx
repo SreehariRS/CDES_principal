@@ -105,12 +105,28 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
 
         setFormError(null);
 
+        // Use feedbackId and questionKey directly from the customer object
+        // The API already provides these fields separately
+        const feedbackId = values.customer.feedbackId;
+        const questionKey = values.customer.questionKey;
+
+        if (!feedbackId) {
+            setFormError("Missing feedback ID. Please try again.");
+            return;
+        }
+
+        if (!questionKey) {
+            setFormError("Missing question key. Please try again.");
+            return;
+        }
+
         const payload = {
-            feedbackId: values.customer.feedbackId ?? values.customer.id,
+            feedbackId: feedbackId,
             assignedTo: values.staffId,
             clientId: values.customer.clientId,
             notes: values.comments.trim() ? values.comments.trim() : undefined,
             priority: "high" as const,
+            questionKey: questionKey,
         };
 
         try {
@@ -297,7 +313,14 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     </div>
                                     <div className="flex flex-1 flex-col gap-1">
                                         <div className="font-body text-xs font-medium uppercase leading-[1.2] text-[#6C6C77]">Issue Reported</div>
-                                        <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">{currentIssue}</div>
+                                        <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">
+                                            {currentIssue}
+                                            {values.customer?.questionKeyword && (
+                                                <span className="ml-2 inline-block rounded-full bg-[#F3E8FF] px-2 py-0.5 text-xs font-medium text-[#9D4EDD]">
+                                                    {values.customer.questionKeyword.replace(/_/g, " ")}
+                                                </span>
+                                            )}
+                                        </div>
                                         <div className="font-body text-xs leading-[1.2] text-[#6C6C77]">Customer rated this area low</div>
                                     </div>
                                 </div>

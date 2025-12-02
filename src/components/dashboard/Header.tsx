@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Section } from "./Section";
 
 export function Header() {
-  const { logout, isLoggingOut } = useAuth();
+  const { logout, isLoggingOut, user } = useAuth();
 
   return (
     <header className="border-b border-[#9D4EDD33] bg-white">
@@ -65,7 +65,7 @@ export function Header() {
                 </div>
                 <div className="flex flex-col leading-tight">
                   <span className="font-body text-base font-semibold text-[#2D2A32]">
-                    Dhanesh
+                    {user?.name || "User"}
                   </span>
                   <span className="text-xs text-[#6C6A73]">Dealer Principal</span>
                 </div>

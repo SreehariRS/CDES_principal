@@ -44,10 +44,45 @@ export function FollowupTable() {
 
   const itemsPerPage = parseInt(selectedPerPage, 10);
 
+  // Helper function to get date range based on filter
+  const getDateRange = (filter: string): { startDate?: string; endDate?: string } => {
+    const now = new Date();
+    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    
+    switch (filter) {
+      case 'today': {
+        const today = formatDate(now);
+        return { startDate: today, endDate: today };
+      }
+      case 'yesterday': {
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = formatDate(yesterday);
+        return { startDate: yesterdayStr, endDate: yesterdayStr };
+      }
+      case 'this_week': {
+        const startOfWeek = new Date(now);
+        const day = startOfWeek.getDay();
+        const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1); // Monday as start of week
+        startOfWeek.setDate(diff);
+        return { startDate: formatDate(startOfWeek), endDate: formatDate(now) };
+      }
+      case 'this_month': {
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { startDate: formatDate(startOfMonth), endDate: formatDate(now) };
+      }
+      default:
+        return {};
+    }
+  };
+
+  const dateRange = getDateRange(selectedDateRange);
+
   // Fetch data from API
   const { data, isLoading, error } = useFollowUpActions({
     page: currentPage,
     limit: itemsPerPage,
+    ...dateRange,
   });
 
   const followupActions = data?.data ?? [];
@@ -139,15 +174,15 @@ export function FollowupTable() {
               options={[
                 { label: "Today", value: "today" },
                 { label: "Yesterday", value: "yesterday" },
-                { label: "This Week", value: "week" },
-                { label: "This Month", value: "month" },
+                { label: "This Week", value: "this_week" },
+                { label: "This Month", value: "this_month" },
               ]}
               value={selectedDateRange}
               onChange={setSelectedDateRange}
             />
-            <button className="rounded-lg border border-[#9D4EDD] px-3 py-2 text-sm font-semibold text-[#9D4EDD]">
+            {/* <button className="rounded-lg border border-[#9D4EDD] px-3 py-2 text-sm font-semibold text-[#9D4EDD]">
               Export
-            </button>
+            </button> */}
           </div>
           <button
             className="rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
@@ -193,6 +228,7 @@ export function FollowupTable() {
                   const supervisorName = displayValue(action.ticket?.supervisor?.name);
                   const rating = action.averageRating ?? 0;
                   const comment = displayValue(action.comment);
+                  const questionKeyword = action.questionKeyword;
 
                   return (
                     <tr key={getUniqueKey(action.id, index)}>
@@ -222,7 +258,7 @@ export function FollowupTable() {
                               </span>
                             ))}
                           </div>
-                          <span className="font-semibold text-[#2D2A32]">
+                          <span className="font-semibold text-[#E63946]">
                             {rating > 0 ? rating.toFixed(1) : "Nill"}
                           </span>
                         </div>
@@ -243,6 +279,11 @@ export function FollowupTable() {
                           </svg>
                           {comment}
                         </div>
+                        {questionKeyword && (
+                          <div className="mt-1 text-xs text-[#9D4EDD] bg-[#F3E8FF] px-2 py-0.5 rounded-full inline-block">
+                            {questionKeyword.replace(/_/g, " ")}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -327,12 +368,14 @@ export function FollowupTable() {
                   onClose={handleCloseModal}
                   customers={followupActions.map((action) => ({
                     id: action.id,
-                    feedbackId: action.id,
+                    feedbackId: action.feedbackId,
                     customer: displayValue(action.ticket?.ownerName),
                     rating: action.averageRating ?? 0,
                     issue: action.category ?? action.comment ?? "Issue details unavailable",
                     clientId: action.ticket?.clientId ?? action.clientId,
                     ticketId: action.ticketId,
+                    questionKeyword: action.questionKeyword,
+                    questionKey: action.questionKey,
                   }))}
                 />
               )}
