@@ -24,6 +24,7 @@ export interface FollowUpAction {
   clientId?: string;
   questionKeyword?: string;
   questionKey?: string;
+  questionRating?: number;
 }
 
 export interface FollowUpActionsResponse {

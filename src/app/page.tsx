@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { ActionsTable } from "@/components/dashboard/ActionsTable";
 import { BrandVisibility } from "@/components/dashboard/BrandVisibility";
@@ -19,15 +20,20 @@ import { Section } from "@/components/dashboard/Section";
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { SupervisorPerformance } from "@/components/dashboard/SupervisorPerformance";
 import { TrendsSection } from "@/components/dashboard/TrendsSection";
+import { type AnalyticsOverviewParams } from "@/services/analytics";
 
 export default function Home() {
+  const [analyticsParams, setAnalyticsParams] = useState<AnalyticsOverviewParams>({
+    period: "today",
+  });
+
   return (
     <AuthGuard>
       <div className="min-h-screen bg-[#F3E9FE] text-[#2D2A32]">
         <Header />
         <main className="flex flex-col gap-6 py-6">
-          <InsightsOverview />
-          <StatsCards />
+          <InsightsOverview onFilterChange={setAnalyticsParams} />
+          <StatsCards params={analyticsParams} />
           <ChartSection />
           <Section className="grid gap-6 lg:grid-cols-2">
             <RatingsComparison />
@@ -35,10 +41,10 @@ export default function Home() {
           </Section>
           <FollowupTable />
           <ActionsTable />
-          <Section className="grid gap-6 lg:grid-cols-2">
+          {/* <Section className="grid gap-6 lg:grid-cols-2">
             <ReviewSharing />
             <LoyaltyProgram />
-          </Section>
+          </Section> */}
           <Section className="grid gap-6 lg:grid-cols-2">
             <TrendsSection />
             <BrandVisibility />

@@ -1,8 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
+import { useRatingsComparison } from "@/hooks/analytics";
+import { Calendar } from "@/components/ui/calendar";
+import { type DateRange } from "react-day-picker";
+import { type AnalyticsOverviewParams } from "@/services/analytics";
+
+const formatLabel = (label: string): string => {
+  const breakPatterns = [
+    { pattern: / & /g, replacement: " &\n" },
+    { pattern: / Explanation/g, replacement: "\nExplanation" },
+    { pattern: / Resolution/g, replacement: "\nResolution" },
+    { pattern: / Courtesy/g, replacement: "\nCourtesy" },
+  ];
+
+  let formatted = label;
+  breakPatterns.forEach(({ pattern, replacement }) => {
+    formatted = formatted.replace(pattern, replacement);
+  });
+
+  if (!formatted.includes('\n') && formatted.length > 12) {
+    const words = formatted.split(' ');
+    if (words.length > 1) {
+      const midPoint = Math.ceil(words.length / 2);
+      formatted = words.slice(0, midPoint).join(' ') + '\n' + words.slice(midPoint).join(' ');
+    }
+  }
+
+  return formatted;
+};
+
+const getPerformanceBandColor = (performanceBand: string, rating: number): string => {
+  // Use rating as fallback if performance band is not recognized
+  if (rating >= 9) return "#3CB371"; // Excellent (green)
+  if (rating >= 6) return "#EFB700"; // Satisfactory (yellow)
+  return "#E63946"; // Needs Attention (red)
+};
+
+const getInsightColor = (text: string): string => {
+  if (text.toLowerCase().includes('outstanding') || text.toLowerCase().includes('excellent') || text.toLowerCase().includes('highest')) {
+    return "text-[#3CB371]";
+  }
+  if (text.toLowerCase().includes('critical') || text.toLowerCase().includes('needs attention') || text.toLowerCase().includes('lowest') || text.toLowerCase().includes('priority risk')) {
+    return "text-[#E63946]";
+  }
+  if (text.toLowerCase().includes('variation') || text.toLowerCase().includes('balance') || text.toLowerCase().includes('overall')) {
+    return "text-[#F97316]";
+  }
+  return "text-[#3CB371]";
+};
 
 const chartData = [
   { name: "Recommend Us?", value: 9.0, color: "#3CB371", fullName: "You Recommend Us?" },
@@ -26,15 +74,29 @@ const dateRangeOptions = [
   { label: "Yesterday", value: "yesterday" },
   { label: "Week", value: "week" },
   { label: "Month", value: "month" },
+  { label: "Custom Date", value: "Custom Date" },
 ];
 
-// Custom tooltip component
+const filterToPeriod: Record<string, AnalyticsOverviewParams["period"]> = {
+  "today": "today",
+  "yesterday": "yesterday",
+  "week": "this_week",
+  "month": "this_month",
+};
+
+const formatDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
-    const dataItem = chartData.find(item => item.name === label);
+    const dataItem = payload[0].payload;
     return (
       <div className="bg-white p-3 border border-[#E9D5FF] rounded-lg shadow-sm">
-        <p className="text-[#6B7280] text-sm font-medium">{dataItem?.fullName}</p>
+        <p className="text-[#6B7280] text-sm font-medium">{dataItem?.fullName || label.replace(/\n/g, ' ')}</p>
         <p className="text-[#2D2A32] font-semibold">
           Rating: {payload[0].value}
         </p>
@@ -44,7 +106,6 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null;
 };
 
-// Custom label component for bar values
 const CustomBarLabel = ({ x, y, width, value }: any) => {
   return (
     <text 
@@ -59,7 +120,6 @@ const CustomBarLabel = ({ x, y, width, value }: any) => {
   );
 };
 
-// Custom tick component for multi-line labels
 const CustomXAxisTick = ({ x, y, payload }: any) => {
   const lines = payload.value.split('\n');
   
@@ -82,8 +142,167 @@ const CustomXAxisTick = ({ x, y, payload }: any) => {
   );
 };
 
+import { useDashboardStore } from "@/store/useDashboardStore";
+
 export function RatingsComparison() {
+  const { globalFilter } = useDashboardStore();
   const [selectedRange, setSelectedRange] = useState<string>(dateRangeOptions[0].value);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [dateValidationError, setDateValidationError] = useState<string | null>(null);
+
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: new Date(2025, 5, 12),
+    to: new Date(2025, 6, 15),
+  });
+
+  useEffect(() => {
+    if (globalFilter.period === "custom" && globalFilter.from && globalFilter.to) {
+      setSelectedRange("Custom Date");
+      setDateRange({
+        from: new Date(globalFilter.from),
+        to: new Date(globalFilter.to),
+      });
+    } else {
+      const periodToFilter: Record<string, string> = {
+        "today": "today",
+        "yesterday": "yesterday",
+        "this_week": "week",
+        "this_month": "month",
+      };
+      const mappedFilter = periodToFilter[globalFilter.period] || "today";
+      setSelectedRange(mappedFilter);
+    }
+  }, [globalFilter]);
+
+  const apiParams = useMemo<AnalyticsOverviewParams>(() => {
+    if (selectedRange === "Custom Date" && dateRange?.from && dateRange?.to) {
+      if (dateRange.from > dateRange.to) {
+        setDateValidationError("Start date must be before or equal to end date");
+        return { period: "today" };
+      }
+      setDateValidationError(null);
+      return {
+        period: "custom",
+        from: formatDate(dateRange.from),
+        to: formatDate(dateRange.to),
+      };
+    } else if (selectedRange !== "Custom Date") {
+      setDateValidationError(null);
+      return {
+        period: filterToPeriod[selectedRange] || "today",
+      };
+    }
+    setDateValidationError(null);
+    return {
+      period: "today",
+    };
+  }, [selectedRange, dateRange]);
+
+  const { data, isLoading, error } = useRatingsComparison(apiParams);
+
+  const handleCustomDateClick = () => {
+    setSelectedRange("Custom Date");
+    setIsCalendarOpen(true);
+  };
+
+  const handleCloseCalendar = () => {
+    setIsCalendarOpen(false);
+  };
+
+  const handleApplyDateRange = () => {
+    setIsCalendarOpen(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        isCalendarOpen &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        handleCloseCalendar();
+      }
+    };
+
+    if (isCalendarOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isCalendarOpen]);
+
+  const chartData = useMemo(() => {
+    if (!data?.ratings) return [];
+
+    return data.ratings.map((rating) => ({
+      name: formatLabel(rating.label),
+      value: rating.avgRating,
+      color: getPerformanceBandColor(rating.performanceBand, rating.avgRating),
+      fullName: rating.label,
+    }));
+  }, [data]);
+
+  const insights = useMemo(() => {
+    if (!data?.auditInsights) return [];
+
+    const auditInsights = data.auditInsights;
+    const insightList = [
+      auditInsights.highestPerformingArea,
+      auditInsights.experienceBalanceIndicator,
+      auditInsights.customerDelightStrength,
+      auditInsights.priorityRiskCategory,
+      auditInsights.overallExperienceIndex,
+    ];
+
+    if (auditInsights.additionalInsights && auditInsights.additionalInsights !== "AI insights will be available in the next update") {
+      insightList.push(auditInsights.additionalInsights);
+    }
+
+    return insightList.map((text) => ({
+      text,
+      color: getInsightColor(text),
+    }));
+  }, [data]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full flex-col rounded-2xl border border-[#9D4EDD1a] bg-white p-6 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
+        <div className="flex items-start justify-between gap-4 pb-6">
+          <div className="h-8 w-48 bg-gray-200 rounded animate-pulse" />
+          <div className="h-10 w-32 bg-gray-200 rounded animate-pulse" />
+        </div>
+        <div className="h-64 w-full bg-gray-200 rounded animate-pulse mb-4" />
+        <div className="h-32 bg-gray-200 rounded animate-pulse" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-full flex-col rounded-2xl border border-red-200 bg-red-50 p-6 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
+        <div className="flex flex-col items-center justify-center min-h-[300px]">
+          <p className="text-lg font-semibold text-red-800 mb-2">Failed to load ratings comparison data</p>
+          <p className="text-sm text-red-600">
+            {error instanceof Error ? error.message : "An unexpected error occurred"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!chartData || chartData.length === 0) {
+    return (
+      <div className="flex h-full flex-col rounded-2xl border border-[#9D4EDD1a] bg-white p-6 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
+        <div className="flex flex-col items-center justify-center min-h-[300px]">
+          <p className="text-lg font-semibold text-[#6C6A73]">No ratings data available</p>
+          <p className="text-sm text-[#6C6A73] mt-2">Please check back later</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-[#9D4EDD1a] bg-white p-6 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
@@ -94,12 +313,49 @@ export function RatingsComparison() {
           </h3>
           <p className="text-sm text-[#6C6A73]">Daily Overview</p>
         </div>
-        <SimpleDropdown
-          options={dateRangeOptions}
-          value={selectedRange}
-          onChange={setSelectedRange}
-          menuClassName="z-50"
-        />
+        <div ref={dropdownRef} className="relative">
+          <SimpleDropdown
+            options={dateRangeOptions}
+            value={selectedRange}
+            onChange={(value) => {
+              if (value === "Custom Date") {
+                handleCustomDateClick();
+              } else {
+                setSelectedRange(value);
+                setIsCalendarOpen(false);
+              }
+            }}
+            menuClassName="z-50"
+          />
+          {dateValidationError && (
+            <div className="absolute right-0 top-full mt-1 rounded bg-red-50 border border-red-200 px-2 py-1 text-xs text-red-600">
+              {dateValidationError}
+            </div>
+          )}
+          {isCalendarOpen && (
+            <div className="absolute right-0 top-full z-50 mt-2">
+              <div className="rounded-lg border bg-white shadow-sm">
+                <Calendar
+                  mode="range"
+                  defaultMonth={dateRange?.from}
+                  selected={dateRange}
+                  onSelect={setDateRange}
+                  numberOfMonths={2}
+                  className="rounded-lg p-3"
+                />
+                <div className="border-t border-[#E5E7EB] p-3">
+                  <button
+                    type="button"
+                    onClick={handleApplyDateRange}
+                    className="w-full rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       
       {/* Recharts Bar Chart */}
@@ -155,7 +411,7 @@ export function RatingsComparison() {
         </h4>
         <div className="grid gap-3 md:grid-cols-2">
           {insights.map((insight, index) => (
-            <p key={insight.text} className={`flex items-start gap-2 text-sm ${insight.color}`}>
+            <p key={`insight-${index}`} className={`flex items-start gap-2 text-sm ${insight.color}`}>
               <span className="font-semibold text-[#2D2A32]">{index + 1}.</span>
               <span>{insight.text}</span>
             </p>

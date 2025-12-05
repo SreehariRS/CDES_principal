@@ -1,13 +1,34 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Section } from "./Section";
 import { Calendar } from "@/components/ui/calendar";
 import { type DateRange } from "react-day-picker";
+import { type AnalyticsOverviewParams } from "@/services/analytics";
+import { useDashboardStore } from "@/store/useDashboardStore";
 
 const filters = ["Today", "Yesterday", "This Week", "This Month", "Custom Date"];
 
-export function InsightsOverview() {
+const filterToPeriod: Record<string, AnalyticsOverviewParams["period"]> = {
+  "Today": "today",
+  "Yesterday": "yesterday",
+  "This Week": "this_week",
+  "This Month": "this_month",
+};
+
+const formatDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export function InsightsOverview({ 
+  onFilterChange 
+}: { 
+  onFilterChange?: (params: AnalyticsOverviewParams) => void 
+}) {
+  const { setGlobalFilter } = useDashboardStore();
   const [selectedFilter, setSelectedFilter] = useState(filters[0]); 
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const filtersContainerRef = useRef<HTMLDivElement>(null);
@@ -16,6 +37,28 @@ export function InsightsOverview() {
     from: new Date(2025, 5, 12),
     to: new Date(2025, 6, 15),
   });
+
+  const apiParams = useMemo<AnalyticsOverviewParams>(() => {
+    if (selectedFilter === "Custom Date" && dateRange?.from && dateRange?.to) {
+      return {
+        period: "custom",
+        from: formatDate(dateRange.from),
+        to: formatDate(dateRange.to),
+      };
+    } else if (selectedFilter !== "Custom Date") {
+      return {
+        period: filterToPeriod[selectedFilter],
+      };
+    }
+    return {
+      period: "today",
+    };
+  }, [selectedFilter, dateRange]);
+
+  useEffect(() => {
+    setGlobalFilter(apiParams);
+    onFilterChange?.(apiParams);
+  }, [apiParams, onFilterChange, setGlobalFilter]);
 
   const handleCustomDateClick = () => {
     setSelectedFilter("Custom Date");

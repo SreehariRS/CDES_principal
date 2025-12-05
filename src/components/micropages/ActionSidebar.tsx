@@ -314,12 +314,9 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                     <div className="flex flex-1 flex-col gap-1">
                                         <div className="font-body text-xs font-medium uppercase leading-[1.2] text-[#6C6C77]">Issue Reported</div>
                                         <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">
-                                            {currentIssue}
-                                            {values.customer?.questionKeyword && (
-                                                <span className="ml-2 inline-block rounded-full bg-[#F3E8FF] px-2 py-0.5 text-xs font-medium text-[#9D4EDD]">
-                                                    {values.customer.questionKeyword.replace(/_/g, " ")}
-                                                </span>
-                                            )}
+                                            {values.customer?.questionKeyword 
+                                                ? values.customer.questionKeyword.replace(/_/g, " ") 
+                                                : currentIssue}
                                         </div>
                                         <div className="font-body text-xs leading-[1.2] text-[#6C6C77]">Customer rated this area low</div>
                                     </div>

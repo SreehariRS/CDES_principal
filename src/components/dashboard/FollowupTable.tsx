@@ -9,7 +9,6 @@ import type { FollowUpAction } from "@/types/followup";
 
 type ActiveModal = "none" | "actionSidebar";
 
-// Helper function to generate initials from name
 const getInitials = (name: string | null | undefined): string => {
   if (!name || name === "Nill") return "NA";
   const names = name.trim().split(" ");
@@ -19,7 +18,6 @@ const getInitials = (name: string | null | undefined): string => {
   return name.substring(0, 2).toUpperCase();
 };
 
-// Helper function to get color for avatar based on index
 const getAvatarColor = (index: number): string => {
   const colors = [
     "bg-[#FFE5E8] text-[#E63946]",
@@ -31,12 +29,14 @@ const getAvatarColor = (index: number): string => {
   return colors[index % colors.length];
 };
 
-// Helper function to handle null/undefined values
 const displayValue = (value: any): string => {
   return value ?? "Nill";
 };
 
+import { useDashboardStore } from "@/store/useDashboardStore";
+
 export function FollowupTable() {
+  const { globalFilter } = useDashboardStore();
   const [activeModal, setActiveModal] = useState<ActiveModal>("none");
   const [selectedDateRange, setSelectedDateRange] = useState("today");
   const [selectedPerPage, setSelectedPerPage] = useState("20");
@@ -44,7 +44,22 @@ export function FollowupTable() {
 
   const itemsPerPage = parseInt(selectedPerPage, 10);
 
-  // Helper function to get date range based on filter
+  useEffect(() => {
+    if (globalFilter.period !== "custom") {
+      const periodToFilter: Record<string, string> = {
+        "today": "today",
+        "yesterday": "yesterday",
+        "this_week": "this_week",
+        "this_month": "this_month",
+      };
+      const mappedFilter = periodToFilter[globalFilter.period] || "today";
+      setSelectedDateRange(mappedFilter);
+    } else {
+    
+      setSelectedDateRange("today"); 
+    }
+  }, [globalFilter]);
+
   const getDateRange = (filter: string): { startDate?: string; endDate?: string } => {
     const now = new Date();
     const formatDate = (date: Date) => date.toISOString().split('T')[0];
@@ -78,7 +93,6 @@ export function FollowupTable() {
 
   const dateRange = getDateRange(selectedDateRange);
 
-  // Fetch data from API
   const { data, isLoading, error } = useFollowUpActions({
     page: currentPage,
     limit: itemsPerPage,
@@ -195,11 +209,11 @@ export function FollowupTable() {
           <table className="min-w-full divide-y divide-[#E5E7EB] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-[#6C6A73]">
               <tr>
-                <th className="px-4 py-3">Customer Name</th>
-                <th className="px-4 py-3">Vehicle Reg</th>
-                <th className="px-4 py-3">Supervisor</th>
-                <th className="px-4 py-3">Rating</th>
-                <th className="px-4 py-3">Issue Reported</th>
+                <th className="px-4 py-3 bg-[#F9F5FF] text-[#2D2A32]">Customer Name</th>
+                <th className="px-4 py-3 bg-[#F9F5FF] text-[#2D2A32]">Vehicle Reg</th>
+                <th className="px-4 py-3 bg-[#F9F5FF] text-[#2D2A32]">Supervisor</th>
+                <th className="px-4 py-3 bg-[#F9F5FF] text-[#2D2A32]">Rating</th>
+                <th className="px-4 py-3 bg-[#F9F5FF] text-[#2D2A32]">Issue Reported</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
@@ -226,7 +240,7 @@ export function FollowupTable() {
                   const ownerName = displayValue(action.ticket?.ownerName);
                   const vehicleReg = displayValue(action.ticket?.vehicleReg);
                   const supervisorName = displayValue(action.ticket?.supervisor?.name);
-                  const rating = action.averageRating ?? 0;
+                  const rating = action.questionRating ?? 0;
                   const comment = displayValue(action.comment);
                   const questionKeyword = action.questionKeyword;
 
@@ -263,25 +277,26 @@ export function FollowupTable() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-2 text-[#6C6A73]">
+                      <td className="px-4 py-4 bg-[#F9F5FF]">
+                        <div className="flex items-center gap-2 text-[#5B2C6F] font-medium">
                           <svg
-                            className="h-4 w-4"
-                            viewBox="0 0 16 16"
+                            className="h-4 w-4 text-[#7B2CBF]"
+                            viewBox="0 0 24 24"
                             fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
                             xmlns="http://www.w3.org/2000/svg"
-                            aria-hidden="true"
                           >
-                            <path
-                              d="M11.5 10.5L15 14L13.5 15.5L10 12L11.5 10.5ZM6.5 11C8.43 11 10 9.43 10 7.5C10 5.57 8.43 4 6.5 4C4.57 4 3 5.57 3 7.5C3 9.43 4.57 11 6.5 11Z"
-                              fill="#6C6A73"
-                            />
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
                           </svg>
-                          {comment}
+                          {questionKeyword ? questionKeyword.replace(/_/g, " ") : "Nill"}
                         </div>
-                        {questionKeyword && (
+                        {comment && comment !== "Nill" && (
                           <div className="mt-1 text-xs text-[#9D4EDD] bg-[#F3E8FF] px-2 py-0.5 rounded-full inline-block">
-                            {questionKeyword.replace(/_/g, " ")}
+                            {comment}
                           </div>
                         )}
                       </td>

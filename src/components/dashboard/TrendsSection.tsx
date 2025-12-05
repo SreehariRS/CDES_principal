@@ -13,6 +13,7 @@ import {
   CartesianGrid,
   Label,
 } from "recharts";
+import { useDelightTrends } from "@/hooks/analytics";
 
 interface ChartDataPoint {
   name: string;
@@ -32,43 +33,6 @@ interface TooltipProps {
   payload?: any[];
   label?: string;
 }
-
-const MOCK_DATA = {
-  week: {
-    feedback: [
-      { name: "Mon", count: 12 },
-      { name: "Tue", count: 15 },
-      { name: "Wed", count: 9 },
-      { name: "Thu", count: 19 },
-      { name: "Fri", count: 14 },
-      { name: "Sat", count: 22 },
-      { name: "Sun", count: 16 },
-    ],
-    rating: [
-      { name: "Mon", rating: 6.5 },
-      { name: "Tue", rating: 8.7 },
-      { name: "Wed", rating: 7.3 },
-      { name: "Thu", rating: 8.0 },
-      { name: "Fri", rating: 8.0 },
-      { name: "Sat", rating: 7.2 },
-      { name: "Sun", rating: 8.8 },
-    ],
-  },
-  month: {
-    feedback: [
-      { name: "Wk 1", count: 100 },
-      { name: "Wk 2", count: 120 },
-      { name: "Wk 3", count: 90 },
-      { name: "Wk 4", count: 150 },
-    ],
-    rating: [
-      { name: "Wk 1", rating: 7.2 },
-      { name: "Wk 2", rating: 8.5 },
-      { name: "Wk 3", rating: 8.4 },
-      { name: "Wk 4", rating: 9.1 },
-    ],
-  },
-};
 
 const CHART_CONFIG = {
   bar: {
@@ -91,8 +55,7 @@ const CHART_CONFIG = {
       strokeWidth: 2,
     },
   },
-  // UPDATED: Increased top margin from 10 to 40 for top Y-axis padding
-  margin: { top: 40, right: 10, left: 30, bottom: 10 }, 
+  margin: { top: 40, right: 10, left: 30, bottom: 10 },
   cartesianGrid: {
     strokeDasharray: "3 3",
     vertical: false,
@@ -136,50 +99,156 @@ const CustomTooltip: React.FC<TooltipProps> = ({ active, payload, label }) => {
   return null;
 };
 
-const getYAxisConfig = (type: "feedback" | "rating", period: "Week" | "Month") => {
-  if (type === "feedback") {
+// Helper function to check if a date is Sunday
+const isSunday = (dateStr: string): boolean => {
+  const date = new Date(dateStr);
+  return date.getDay() === 0;
+};
 
+// Helper function to format date to day name
+const formatToDay = (dateStr: string): string => {
+  const date = new Date(dateStr);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return days[date.getDay()];
+};
+
+// Helper function to group dates into weeks for month view
+const groupByWeek = (data: any[], dataKey: "count" | "avgRating") => {
+  if (!data || data.length === 0) return [];
+  
+  // Filter out Sundays first
+  const filteredData = data.filter(item => !isSunday(item.date));
+  
+  // Group by week number
+  const weeks: { [key: number]: { total: number; count: number } } = {};
+  
+  filteredData.forEach(item => {
+    const date = new Date(item.date);
+    const weekNum = Math.ceil(date.getDate() / 7);
+    
+    if (!weeks[weekNum]) {
+      weeks[weekNum] = { total: 0, count: 0 };
+    }
+    
+    weeks[weekNum].total += item[dataKey];
+    weeks[weekNum].count += 1;
+  });
+  
+  // Convert to array format
+  return Object.keys(weeks).map(weekNum => ({
+    name: `Wk ${weekNum}`,
+    value: dataKey === "avgRating" 
+      ? Number((weeks[Number(weekNum)].total / weeks[Number(weekNum)].count).toFixed(1))
+      : weeks[Number(weekNum)].total,
+  }));
+};
+
+const getYAxisConfig = (type: "feedback" | "rating", suggestedMax?: number) => {
+  if (type === "feedback") {
+    const max = suggestedMax || 60;
     return {
-      domain: period === "Week" ? [0, 30] : [0, 160],
-      ticks: period === "Week" ? [0, 10, 20, 30] : [0, 40, 80, 120, 160],
+      domain: [0, max],
+      ticks: max === 60 ? [0, 15, 30, 45, 60] : [0, max / 4, max / 2, (3 * max) / 4, max],
     };
   }
   return {
     domain: [0, 10],
-    ticks: [0, 5, 10],
+    ticks: [0, 2.5, 5, 7.5, 10],
   };
 };
 
 export function TrendsSection() {
   const [activePeriod, setActivePeriod] = useState<"Week" | "Month">("Week");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  
+  // Map UI period to API period
+  const apiPeriod = activePeriod === "Week" ? "this_week" : "this_month";
+  
+  // Fetch data from API
+  const { data, isLoading, isError, refetch } = useDelightTrends({ period: apiPeriod });
 
-  const handlePeriodChange = async (period: "Week" | "Month") => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Simulate network delay
-      await new Promise((resolve) => setTimeout(resolve, 300)); 
-      setActivePeriod(period);
-    } catch (err) {
-      setError("Failed to load trend data. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const handlePeriodChange = (period: "Week" | "Month") => {
+    setActivePeriod(period);
   };
 
-  const { currentFeedbackData, currentRatingData, feedbackConfig, ratingConfig, xAxisConfig } =
-    useMemo(() => {
-      const dataKey = activePeriod.toLowerCase() as keyof typeof MOCK_DATA;
+  const { 
+    currentFeedbackData, 
+    currentRatingData, 
+    feedbackConfig, 
+    ratingConfig, 
+    xAxisConfig,
+    isEmpty 
+  } = useMemo(() => {
+    if (!data) {
       return {
-        currentFeedbackData: MOCK_DATA[dataKey].feedback,
-        currentRatingData: MOCK_DATA[dataKey].rating,
-        feedbackConfig: getYAxisConfig("feedback", activePeriod),
-        ratingConfig: getYAxisConfig("rating", activePeriod),
-        xAxisConfig: CHART_CONFIG.xAxis[activePeriod.toLowerCase() as keyof typeof CHART_CONFIG.xAxis],
+        currentFeedbackData: [],
+        currentRatingData: [],
+        feedbackConfig: getYAxisConfig("feedback", 60),
+        ratingConfig: getYAxisConfig("rating"),
+        xAxisConfig: CHART_CONFIG.xAxis.week,
+        isEmpty: true,
       };
-    }, [activePeriod]);
+    }
+
+    // Check if data is empty or all zeros
+    const hasData = 
+      data.feedbackCountTrend.some(item => !isSunday(item.date) && item.count > 0) ||
+      data.averageRatingTrend.some(item => !isSunday(item.date) && item.avgRating > 0);
+
+    if (!hasData) {
+      return {
+        currentFeedbackData: [],
+        currentRatingData: [],
+        feedbackConfig: getYAxisConfig("feedback", data.suggestedCountYAxisMax),
+        ratingConfig: getYAxisConfig("rating"),
+        xAxisConfig: CHART_CONFIG.xAxis[activePeriod.toLowerCase() as keyof typeof CHART_CONFIG.xAxis],
+        isEmpty: true,
+      };
+    }
+
+    // Transform data based on period
+    let feedbackData: ChartDataPoint[];
+    let ratingData: ChartDataPoint[];
+
+    if (activePeriod === "Week") {
+      // Filter out Sundays and format for week view
+      feedbackData = data.feedbackCountTrend
+        .filter(item => !isSunday(item.date))
+        .map(item => ({
+          name: formatToDay(item.date),
+          count: item.count,
+        }));
+
+      ratingData = data.averageRatingTrend
+        .filter(item => !isSunday(item.date))
+        .map(item => ({
+          name: formatToDay(item.date),
+          rating: item.avgRating,
+        }));
+    } else {
+      // Group by week for month view
+      const feedbackWeeks = groupByWeek(data.feedbackCountTrend, "count");
+      const ratingWeeks = groupByWeek(data.averageRatingTrend, "avgRating");
+
+      feedbackData = feedbackWeeks.map(week => ({
+        name: week.name,
+        count: week.value,
+      }));
+
+      ratingData = ratingWeeks.map(week => ({
+        name: week.name,
+        rating: week.value,
+      }));
+    }
+
+    return {
+      currentFeedbackData: feedbackData,
+      currentRatingData: ratingData,
+      feedbackConfig: getYAxisConfig("feedback", data.suggestedCountYAxisMax),
+      ratingConfig: getYAxisConfig("rating"),
+      xAxisConfig: CHART_CONFIG.xAxis[activePeriod.toLowerCase() as keyof typeof CHART_CONFIG.xAxis],
+      isEmpty: false,
+    };
+  }, [data, activePeriod]);
 
   // Dynamic Button Class Helper
   const getButtonClass = (period: "Week" | "Month") =>
@@ -187,7 +256,7 @@ export function TrendsSection() {
       activePeriod === period
         ? "rounded-full bg-[#9D4EDD] font-medium text-white shadow-sm"
         : "text-[#6C6A73] hover:text-[#9D4EDD]"
-    } ${loading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`;
+    } ${isLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`;
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-[#9D4EDD1a] bg-white p-6 shadow-[0px_10px_15px_rgba(0,0,0,0.08)]">
@@ -202,7 +271,7 @@ export function TrendsSection() {
           <button
             className={getButtonClass("Week")}
             onClick={() => handlePeriodChange("Week")}
-            disabled={loading}
+            disabled={isLoading}
             aria-pressed={activePeriod === "Week"}
             aria-label="Show weekly trends"
           >
@@ -211,7 +280,7 @@ export function TrendsSection() {
           <button
             className={getButtonClass("Month")}
             onClick={() => handlePeriodChange("Month")}
-            disabled={loading}
+            disabled={isLoading}
             aria-pressed={activePeriod === "Month"}
             aria-label="Show monthly trends"
           >
@@ -221,22 +290,53 @@ export function TrendsSection() {
       </div>
 
       {/* Error Display */}
-      {error && (
-        <div className="mt-4 rounded-lg bg-red-50 p-3">
-          <p className="text-sm text-red-800">{error}</p>
+      {isError && (
+        <div className="mt-4 rounded-lg bg-red-50 p-4">
+          <p className="text-sm text-red-800 mb-2">
+            Failed to load trend data. Please try again.
+          </p>
+          <button
+            onClick={() => refetch()}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 transition-colors"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {/* Loading State */}
-      {loading && (
+      {isLoading && (
         <div className="mt-6 flex items-center justify-center py-8">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#9D4EDD] border-t-transparent"></div>
           <span className="ml-2 text-sm text-[#6C6A73]">Loading data...</span>
         </div>
       )}
 
+      {/* Empty State */}
+      {!isLoading && !isError && isEmpty && (
+        <div className="mt-6 flex flex-col items-center justify-center py-12">
+          <svg
+            className="h-16 w-16 text-gray-300 mb-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+            />
+          </svg>
+          <p className="text-gray-500 text-base font-medium">No Data Available</p>
+          <p className="text-gray-400 text-sm mt-1">
+            There is no feedback data for the selected period
+          </p>
+        </div>
+      )}
+
       {/* Charts Section */}
-      {!loading && (
+      {!isLoading && !isError && !isEmpty && (
         <div className="mt-6 space-y-8">
           <TrendCard
             title="Feedback Count per Day"
@@ -259,6 +359,7 @@ export function TrendsSection() {
                     value="Feedback Count"
                     angle={-90}
                     position="left"
+                    offset={25}
                     style={{
                       textAnchor: "middle",
                       fill: "#6C6A73",
@@ -305,6 +406,7 @@ export function TrendsSection() {
                     value="Average Rating"
                     angle={-90}
                     position="left"
+                    offset={25}
                     style={{
                       textAnchor: "middle",
                       fill: "#6C6A73",
