@@ -315,7 +315,9 @@ export function ActionSidebar({ onClose, onSelectCustomer, customers, variant = 
                                         <div className="font-body text-xs font-medium uppercase leading-[1.2] text-[#6C6C77]">Issue Reported</div>
                                         <div className="font-body text-sm font-semibold leading-[1.2] text-[#2D2A32]">
                                             {values.customer?.questionKeyword 
-                                                ? values.customer.questionKeyword.replace(/_/g, " ") 
+                                                ? values.customer.questionKeyword
+                                                    .replace(/_/g, " ")
+                                                    .replace(/\b\w/g, (char) => char.toUpperCase()) 
                                                 : currentIssue}
                                         </div>
                                         <div className="font-body text-xs leading-[1.2] text-[#6C6C77]">Customer rated this area low</div>

@@ -91,6 +91,10 @@ const formatDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+const formatDisplayDate = (date: Date): string => {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     const dataItem = payload[0].payload;
@@ -152,9 +156,10 @@ export function RatingsComparison() {
   const [dateValidationError, setDateValidationError] = useState<string | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(2025, 5, 12),
-    to: new Date(2025, 6, 15),
+    from: new Date(),
+    to: new Date(),
   });
+  const [showFutureDateWarning, setShowFutureDateWarning] = useState(false);
 
   useEffect(() => {
     if (globalFilter.period === "custom" && globalFilter.from && globalFilter.to) {
@@ -208,10 +213,16 @@ export function RatingsComparison() {
 
   const handleCloseCalendar = () => {
     setIsCalendarOpen(false);
+    setShowFutureDateWarning(false);
   };
 
-  const handleApplyDateRange = () => {
-    setIsCalendarOpen(false);
+  const handleDayClick = (day: Date) => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (day > today) {
+      setShowFutureDateWarning(true);
+      setTimeout(() => setShowFutureDateWarning(false), 3000);
+    }
   };
 
   useEffect(() => {
@@ -326,6 +337,9 @@ export function RatingsComparison() {
               }
             }}
             menuClassName="z-50"
+            customLabel={selectedRange === "Custom Date" && dateRange?.from && dateRange?.to
+              ? `${formatDisplayDate(dateRange.from)} - ${formatDisplayDate(dateRange.to)}`
+              : undefined}
           />
           {dateValidationError && (
             <div className="absolute right-0 top-full mt-1 rounded bg-red-50 border border-red-200 px-2 py-1 text-xs text-red-600">
@@ -341,17 +355,17 @@ export function RatingsComparison() {
                   selected={dateRange}
                   onSelect={setDateRange}
                   numberOfMonths={2}
+                  disabled={{ after: new Date() }}
+                  onDayClick={handleDayClick}
                   className="rounded-lg p-3"
                 />
-                <div className="border-t border-[#E5E7EB] p-3">
-                  <button
-                    type="button"
-                    onClick={handleApplyDateRange}
-                    className="w-full rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-                  >
-                    Apply
-                  </button>
-                </div>
+                {showFutureDateWarning && (
+                  <div className="border-t border-[#E5E7EB] px-3 py-2">
+                    <p className="text-xs text-amber-600">
+                      ⚠ Future dates cannot be selected.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

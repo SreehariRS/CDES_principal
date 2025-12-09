@@ -79,3 +79,18 @@ export const updateActionStatus = async (
   );
   return response.data;
 };
+
+export const updateActionAssignment = async (
+  id: string,
+  toStaffId: string,
+  reason?: string
+): Promise<ActionItem> => {
+  const response = await apiClient.patch<ActionItem>(
+    `/follow-up/actions/${id}/reassign`,
+    {
+      toStaffId,
+      ...(reason && { reason }),
+    }
+  );
+  return response.data;
+};

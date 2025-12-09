@@ -75,6 +75,9 @@ export interface ActionItem {
   clientId: string;
   createdBy: string;
   assignedTo: string;
+  questionKey: string;
+  questionRating: number;
+  questionKeyword: string;
   priority: string;
   status: string;
   notes: string;

@@ -94,7 +94,7 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const originalConfig = error.config as RetryableRequestConfig | undefined;
 
-    if (status === 401 && originalConfig && !originalConfig._retry) {
+    if ((status === 401 || status === 403) && originalConfig && !originalConfig._retry) {
       originalConfig._retry = true;
 
       if (!refreshPromise) {

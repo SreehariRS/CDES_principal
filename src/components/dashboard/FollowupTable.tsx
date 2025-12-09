@@ -198,12 +198,14 @@ export function FollowupTable() {
               Export
             </button> */}
           </div>
-          <button
-            className="rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-            onClick={handleCreateNewAction}
-          >
-            Create New Action
-          </button>
+            {followupActions.length > 0 && (
+              <button
+                className="rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                onClick={handleCreateNewAction}
+              >
+                Create New Action
+              </button>
+            )}
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-[#E5E7EB] text-left text-sm">
@@ -391,6 +393,7 @@ export function FollowupTable() {
                     ticketId: action.ticketId,
                     questionKeyword: action.questionKeyword,
                     questionKey: action.questionKey,
+                    questionRating: action.questionRating,
                   }))}
                 />
               )}

@@ -56,6 +56,10 @@ const formatDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+const formatDisplayDate = (date: Date): string => {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
 import { useDashboardStore } from "@/store/useDashboardStore";
 
 export function SupervisorPerformance() {
@@ -66,9 +70,10 @@ export function SupervisorPerformance() {
   const [dateValidationError, setDateValidationError] = useState<string | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(2025, 5, 12),
-    to: new Date(2025, 6, 15),
+    from: new Date(),
+    to: new Date(),
   });
+  const [showFutureDateWarning, setShowFutureDateWarning] = useState(false);
 
   useEffect(() => {
     if (globalFilter.period === "custom" && globalFilter.from && globalFilter.to) {
@@ -123,10 +128,16 @@ export function SupervisorPerformance() {
 
   const handleCloseCalendar = () => {
     setIsCalendarOpen(false);
+    setShowFutureDateWarning(false);
   };
 
-  const handleApplyDateRange = () => {
-    setIsCalendarOpen(false);
+  const handleDayClick = (day: Date) => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (day > today) {
+      setShowFutureDateWarning(true);
+      setTimeout(() => setShowFutureDateWarning(false), 3000);
+    }
   };
 
   useEffect(() => {
@@ -149,7 +160,6 @@ export function SupervisorPerformance() {
     };
   }, [isCalendarOpen]);
 
-  // Transform API data to component format
   const supervisors = useMemo(() => {
     if (!data?.supervisors) return [];
 
@@ -167,7 +177,6 @@ export function SupervisorPerformance() {
     });
   }, [data]);
 
-  // Transform insights from API
   const supervisorInsights = useMemo(() => {
     if (!data?.supervisors) return [];
 
@@ -196,7 +205,6 @@ export function SupervisorPerformance() {
     );
   }
 
-  // Error state
   if (error) {
     return (
       <div className="flex h-full max-h-[700px] flex-col rounded-2xl border border-red-200 bg-red-50 p-5 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
@@ -210,10 +218,65 @@ export function SupervisorPerformance() {
     );
   }
 
-  // No data state
   if (!supervisors || supervisors.length === 0) {
     return (
       <div className="flex h-full max-h-[700px] flex-col rounded-2xl border border-[#9D4EDD1a] bg-white p-5 shadow-[0px_10px_15px_rgba(0,0,0,0.1),0px_4px_6px_rgba(0,0,0,0.1)]">
+        <div className="flex items-center justify-between gap-4 pb-3">
+          <h3 className="font-heading text-lg font-bold text-[#2D2A32]">
+            Supervisor Performance Index
+          </h3>
+          <div ref={dropdownRef} className="relative">
+            <SimpleDropdown
+              options={[
+                { label: "Today", value: "today" },
+                { label: "Yesterday", value: "yesterday" },
+                { label: "This Week", value: "week" },
+                { label: "This Month", value: "month" },
+                { label: "Custom Date", value: "Custom Date" },
+              ]}
+              value={selectedDateRange}
+              onChange={(value) => {
+                if (value === "Custom Date") {
+                  handleCustomDateClick();
+                } else {
+                  setSelectedDateRange(value);
+                  setIsCalendarOpen(false);
+                }
+              }}
+              customLabel={selectedDateRange === "Custom Date" && dateRange?.from && dateRange?.to
+                ? `${formatDisplayDate(dateRange.from)} - ${formatDisplayDate(dateRange.to)}`
+                : undefined}
+            />
+            {dateValidationError && (
+              <div className="absolute right-0 top-full mt-1 rounded bg-red-50 border border-red-200 px-2 py-1 text-xs text-red-600 z-40">
+                {dateValidationError}
+              </div>
+            )}
+            {isCalendarOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2">
+                <div className="rounded-lg border bg-white shadow-sm">
+                  <Calendar
+                    mode="range"
+                    defaultMonth={dateRange?.from}
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    numberOfMonths={2}
+                    disabled={{ after: new Date() }}
+                    onDayClick={handleDayClick}
+                    className="rounded-lg p-3"
+                  />
+                  {showFutureDateWarning && (
+                    <div className="border-t border-[#E5E7EB] px-3 py-2">
+                      <p className="text-xs text-amber-600">
+                        ⚠ Future dates cannot be selected.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
         <div className="flex flex-col items-center justify-center min-h-[300px]">
           <p className="text-lg font-semibold text-[#6C6A73]">No supervisor data available</p>
           <p className="text-sm text-[#6C6A73] mt-2">Please check back later</p>
@@ -246,6 +309,9 @@ export function SupervisorPerformance() {
                 setIsCalendarOpen(false);
               }
             }}
+            customLabel={selectedDateRange === "Custom Date" && dateRange?.from && dateRange?.to
+              ? `${formatDisplayDate(dateRange.from)} - ${formatDisplayDate(dateRange.to)}`
+              : undefined}
           />
           {dateValidationError && (
             <div className="absolute right-0 top-full mt-1 rounded bg-red-50 border border-red-200 px-2 py-1 text-xs text-red-600 z-40">
@@ -261,17 +327,17 @@ export function SupervisorPerformance() {
                   selected={dateRange}
                   onSelect={setDateRange}
                   numberOfMonths={2}
+                  disabled={{ after: new Date() }}
+                  onDayClick={handleDayClick}
                   className="rounded-lg p-3"
                 />
-                <div className="border-t border-[#E5E7EB] p-3">
-                  <button
-                    type="button"
-                    onClick={handleApplyDateRange}
-                    className="w-full rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-                  >
-                    Apply
-                  </button>
-                </div>
+                {showFutureDateWarning && (
+                  <div className="border-t border-[#E5E7EB] px-3 py-2">
+                    <p className="text-xs text-amber-600">
+                      ⚠ Future dates cannot be selected.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

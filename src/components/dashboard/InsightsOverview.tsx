@@ -23,6 +23,10 @@ const formatDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+const formatDisplayDate = (date: Date): string => {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
 export function InsightsOverview({ 
   onFilterChange 
 }: { 
@@ -31,11 +35,12 @@ export function InsightsOverview({
   const { setGlobalFilter } = useDashboardStore();
   const [selectedFilter, setSelectedFilter] = useState(filters[0]); 
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [showFutureDateWarning, setShowFutureDateWarning] = useState(false);
   const filtersContainerRef = useRef<HTMLDivElement>(null);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(2025, 5, 12),
-    to: new Date(2025, 6, 15),
+    from: new Date(),
+    to: new Date(),
   });
 
   const apiParams = useMemo<AnalyticsOverviewParams>(() => {
@@ -67,11 +72,19 @@ export function InsightsOverview({
 
   const handleCloseCalendar = () => {
     setIsCalendarOpen(false);
+    setShowFutureDateWarning(false);
   };
 
-  const handleApplyDateRange = () => {
-    setIsCalendarOpen(false);
+  const handleDayClick = (day: Date) => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (day > today) {
+      setShowFutureDateWarning(true);
+      setTimeout(() => setShowFutureDateWarning(false), 3000);
+    }
   };
+
+
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -132,7 +145,9 @@ export function InsightsOverview({
                     type="button"
                     aria-pressed={isActive}
                   >
-                    {label}
+                    {isCustomDate && selectedFilter === "Custom Date" && dateRange?.from && dateRange?.to
+                      ? `${formatDisplayDate(dateRange.from)} - ${formatDisplayDate(dateRange.to)}`
+                      : label}
                   </button>
                   {isCustomDate && isCalendarOpen && (
                     <div className="absolute left-0 top-full z-50 mt-2">
@@ -143,17 +158,17 @@ export function InsightsOverview({
                           selected={dateRange}
                           onSelect={setDateRange}
                           numberOfMonths={2}
+                          disabled={{ after: new Date() }}
+                          onDayClick={handleDayClick}
                           className="rounded-lg p-3"
                         />
-                        <div className="border-t border-[#E5E7EB] p-3">
-                          <button
-                            type="button"
-                            onClick={handleApplyDateRange}
-                            className="w-full rounded-lg bg-[#183883] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-                          >
-                            Apply
-                          </button>
-                        </div>
+                        {showFutureDateWarning && (
+                          <div className="border-t border-[#E5E7EB] px-3 py-2">
+                            <p className="text-xs text-amber-600">
+                              ⚠ Future dates cannot be selected.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

@@ -3,8 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { SimpleDropdown } from "@/components/ui/SimpleDropdown";
-import { useUpdateActionStatus } from "@/hooks/action";
-import { useStaffForAssignment } from "@/hooks/action";
+import { useUpdateActionStatus, useUpdateActionAssignment, useStaffForAssignment } from "@/hooks/action";
 import type { ActionItem } from "@/types/followup";
 import type { ActionStatus } from "@/types/followup";
 
@@ -52,16 +51,22 @@ export function ActionSidebarView({
   const [showSuccessBanner, setShowSuccessBanner] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   
-  const [selectedSupervisor, setSelectedSupervisor] = useState(action.assignedStaff?.name || "");
+  const [selectedStaffId, setSelectedStaffId] = useState(action.assignedStaff?.id || "");
   const [selectedStatus, setSelectedStatus] = useState(mapApiStatusToDisplay(action.status));
   const [resolution, setResolution] = useState(action.resolution || "");
   const [cancellationReason, setCancellationReason] = useState(action.cancellationReason || "");
 
-  const { data: staffMembers = [], isLoading: isStaffLoading } = useStaffForAssignment();
-  const { mutateAsync: updateStatus, isPending: isUpdating } = useUpdateActionStatus();
+  const { data: staffMembers = [], isLoading: isStaffLoading, isError: isStaffError } = useStaffForAssignment();
+  const { mutateAsync: updateStatus, isPending: isUpdatingStatus } = useUpdateActionStatus();
+  const { mutateAsync: updateAssignment, isPending: isUpdatingAssignment } = useUpdateActionAssignment();
+  const isUpdating = isUpdatingStatus || isUpdatingAssignment;
 
-  const supervisorOptions = [
-    { label: isStaffLoading ? "Loading..." : "Select supervisor", value: "" },
+  const hasStaffOptions = staffMembers.length > 0;
+  const staffDropdownOptions = [
+    {
+      label: isStaffLoading ? "Loading staff..." : hasStaffOptions ? "Assign staff to resolve issue" : "No staff available",
+      value: "",
+    },
     ...staffMembers.map((member) => ({
       label: member.name || member.email || "Unnamed staff",
       value: member.id,
@@ -92,20 +97,38 @@ export function ActionSidebarView({
       return;
     }
 
-    const payload: any = {
+    const statusPayload: {
+      status: ActionStatus;
+      resolution?: string;
+      cancellationReason?: string;
+    } = {
       status: mapDisplayStatusToApi(selectedStatus),
     };
 
     if (selectedStatus === "Resolved") {
-      payload.resolution = resolution.trim();
+      statusPayload.resolution = resolution.trim();
     }
 
     if (selectedStatus === "Cancelled") {
-      payload.cancellationReason = cancellationReason.trim();
+      statusPayload.cancellationReason = cancellationReason.trim();
     }
 
     try {
-      await updateStatus({ id: action.id, payload });
+      // Update status and assignment separately
+      const promises: Promise<any>[] = [
+        updateStatus({ id: action.id, payload: statusPayload }),
+      ];
+
+      // Only update assignment if it has changed
+      if (selectedStaffId && selectedStaffId !== action.assignedTo) {
+        promises.push(updateAssignment({ 
+          id: action.id, 
+          toStaffId: selectedStaffId,
+          reason: `Reassigned to ${staffMembers.find(m => m.id === selectedStaffId)?.name || 'selected staff member'}`
+        }));
+      }
+
+      await Promise.all(promises);
       
       setShowSuccessBanner(true);
       setTimeout(() => {
@@ -130,7 +153,7 @@ export function ActionSidebarView({
 
   const customerName = action.feedback?.ticket?.ownerName || "N/A";
   const rating = action.feedback?.averageRating?.toFixed(1) || "N/A";
-  const issue = action.feedback?.category || action.feedback?.comment || "N/A";
+  const issue = action.questionKeyword ? action.questionKeyword.replace(/_/g, " ") : "N/A";
 
   const successBanner = showSuccessBanner ? (
     <div className="fixed right-6 top-6 z-[10000] flex w-[360px] items-center gap-3 rounded-lg bg-[#3CB371] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
@@ -190,12 +213,26 @@ export function ActionSidebarView({
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">
-          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">Assigned Staff</label>
-          <div className="flex min-h-12 items-center rounded-lg border border-[#D1D5DB] bg-white px-3 cursor-default select-none">
-            <span className="font-body text-base leading-[1.21] text-[#5913cb]">
-              {action.assignedStaff?.name || action.assignedStaff?.email || "N/A"}
-            </span>
-          </div>
+          <label className="font-body text-sm font-semibold leading-[1.21] text-[#2D2A32]">
+            Responsible Staff*
+          </label>
+          <SimpleDropdown
+            options={staffDropdownOptions}
+            value={selectedStaffId}
+            onChange={(value) => setSelectedStaffId(value)}
+            align="left"
+            width="w-full"
+            buttonClassName="w-full justify-between"
+            menuClassName="z-50"
+          />
+          {isStaffError && (
+            <div className="font-body text-xs leading-[1.4] text-[#DC2626]">Unable to load staff list. Please try again.</div>
+          )}
+          {!isStaffLoading && !isStaffError && !hasStaffOptions && (
+            <div className="font-body text-xs leading-[1.4] text-[#6C6A73]">
+              No staff members are currently available for assignment.
+            </div>
+          )}
         </div>
 
         <div className="mt-6 flex flex-col gap-2 px-6">

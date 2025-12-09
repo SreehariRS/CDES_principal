@@ -232,7 +232,7 @@ export function StatsCards({ params }: { params?: AnalyticsOverviewParams }) {
                       {stat.change}
                     </span>
                   )}
-                  {stat.changeLabel && <span>{stat.changeLabel}</span>}
+                  {stat.changeLabel && params?.period === "today" && <span>{stat.changeLabel}</span>}
                   {stat.actionLabel && (
                     <button className="text-sm font-medium text-[#7B2CBF] hover:underline">
                       {stat.actionLabel}

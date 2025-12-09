@@ -17,6 +17,7 @@ type SimpleDropdownProps = {
     menuClassName?: string;
     align?: "left" | "right";
     width?: string;
+    customLabel?: string;
 };
 
 const defaultOptions: DropdownOption[] = [{ label: "Today", value: "today" }];
@@ -31,6 +32,7 @@ export function SimpleDropdown({
     menuClassName = "",
     align = "right",
     width = "w-36",
+    customLabel,
 }: SimpleDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [internalValue, setInternalValue] = useState(defaultValue ?? options[0]?.value ?? "");
@@ -70,7 +72,7 @@ export function SimpleDropdown({
                     isOpen ? "border-[#1D4ED8] bg-[#1D4ED8] text-white" : "border-[#C084FC] bg-white text-[#2D2A32]"
                 } ${buttonClassName}`}
             >
-                {selectedOption?.label}
+                {customLabel || selectedOption?.label}
                 <svg
                     className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
                     viewBox="0 0 20 20"

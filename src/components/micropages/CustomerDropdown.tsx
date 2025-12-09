@@ -12,15 +12,8 @@ export type CustomerOption = {
     ticketId?: string;
     questionKeyword?: string;
     questionKey?: string;
+    questionRating?: number;
 };
-
-const defaultCustomers: CustomerOption[] = [
-    { id: "default-1", customer: "Rajesh Sharma", rating: 4.0, issue: "Bill Explanation" },
-    { id: "default-2", customer: "Anita Patel", rating: 5.5, issue: "Complaint Resolution" },
-    { id: "default-3", customer: "Divya Menon", rating: 6.0, issue: "Supervisor Courtesy" },
-    { id: "default-4", customer: "Kavitha Murthy", rating: 5.8, issue: "Delayed delivery experience" },
-    { id: "default-5", customer: "Arjun Shenoy", rating: 4.5, issue: "Service center wait time" },
-];
 
 type CustomerDropdownProps = {
     options?: CustomerOption[];
@@ -31,7 +24,7 @@ type CustomerDropdownProps = {
 
 export function CustomerDropdown({ options, selectedOption, placeholder = "Select customer with low rating", onSelect }: CustomerDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const customerOptions = options && options.length > 0 ? options : defaultCustomers;
+    const customerOptions = options || [];
 
     const handleToggle = () => {
         setIsOpen((prev) => !prev);
@@ -45,7 +38,7 @@ export function CustomerDropdown({ options, selectedOption, placeholder = "Selec
     };
 
     const selectedName = selectedOption?.customer;
-    const selectedRating = selectedOption?.rating;
+    const selectedRating = selectedOption?.questionRating ?? selectedOption?.rating;
 
     return (
         <div className="relative w-full">
@@ -93,7 +86,7 @@ export function CustomerDropdown({ options, selectedOption, placeholder = "Selec
                             <div className="flex items-center gap-2">
                                 <span className="font-body text-sm text-[#2D2A32]">{customer.customer}</span>
                                 <span className="font-body text-xs font-semibold text-[#f40b0b]">
-                                    Rating: {customer.rating.toFixed(1)}
+                                    Rating: {(customer.questionRating ?? customer.rating).toFixed(1)}
                                 </span>
                             </div>
                         </button>
@@ -107,5 +100,5 @@ export function CustomerDropdown({ options, selectedOption, placeholder = "Selec
     );
 }
 
-export { defaultCustomers };
+
 

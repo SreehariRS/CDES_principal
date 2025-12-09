@@ -50,7 +50,7 @@ const CustomDot = (props: any) => {
     <circle 
       cx={cx} 
       cy={cy} 
-      r={4} 
+      r={5} 
       fill="#9D4EDD" 
       stroke="#fff" 
       strokeWidth={2}
@@ -61,7 +61,7 @@ const CustomDot = (props: any) => {
 const CustomLegend = (props: any) => {
     const { payload } = props;
     return (
-        <div className="flex justify-center mt-3 text-sm text-[#1E293B]">
+        <div className="flex justify-center mt-4 text-sm text-[#1E293B]">
             {payload.map((entry: any, index: number) => (
                 <div key={`item-${index}`} className="flex items-center gap-2">
                     <span className="h-2 w-2 rotate-45 rounded-[2px] bg-[#9D4EDD]" />
@@ -76,7 +76,8 @@ import { useDashboardStore } from "@/store/useDashboardStore";
 
 export function ChartSection() {
   const { globalFilter } = useDashboardStore();
-  const { data, isLoading, error } = useCSITrend(globalFilter);
+  // Force "this_week" filter for CSI chart as per requirement
+  const { data, isLoading, error } = useCSITrend({ ...globalFilter, period: "this_week" });
 
   const chartData = useMemo(() => {
     if (!data?.trend) return [];
@@ -173,55 +174,57 @@ export function ChartSection() {
   return (
     <Section className="p-0">
       <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-xl">
-        <div className="flex justify-between items-start mb-4">
-            <h3 className="font-sans text-2xl font-bold text-[#1E293B]">
+        <div className="flex justify-between items-start mb-6">
+            <h3 className="font-sans text-3xl font-bold text-[#1E293B]">
                 Customer Satisfaction Index (CSI)
             </h3>
             <div className="text-right">
-                <p className="text-xs text-[#6B7280] font-semibold">Rating Calculation</p>
-                <p className="text-xs text-[#6B7280]">Average of all customer ratings 1-10</p>
+                <p className="text-sm text-[#9CA3AF] font-medium">Rating Calculation</p>
+                <p className="text-sm text-[#9CA3AF]">Average of all customer ratings 1-10</p>
             </div>
         </div>
         
         <div className="flex flex-col gap-8 lg:flex-row">
-          <div className="flex w-full max-w-xs flex-col items-center gap-4 border-r border-[#E5E7EB] pr-6">
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-1 text-3xl text-[#FFC107]">
-                {"★★★★☆"}
+          <div className="flex w-full max-w-xs flex-col items-center gap-4 pr-6">
+            <div className="flex flex-col items-center gap-4">
+              <div className="flex items-center gap-1 text-5xl">
+                <span className="text-[#FFC107]">★</span>
+                <span className="text-[#FFC107]">★</span>
+                <span className="text-[#FFC107]">★</span>
+                <span className="text-[#FFC107]">★</span>
+                <span className="text-[#FFC107]">☆</span>
               </div>
               <div className="flex flex-col items-center">
-                <span className="font-heading text-6xl font-bold text-[#1E293B]">
+                <span className="font-heading text-7xl font-bold text-[#1E293B]">
                   {csiScore.toFixed(1)}
                 </span>
-                <span className="text-base text-[#6B7280]">out of 10</span>
+                <span className="text-lg text-[#6B7280] mt-1">out of 10</span>
               </div>
             </div>
             {/* Gradient Bar and Text */}
-            <div className="w-full max-w-sm space-y-3 pt-4">
-              <div className="h-2 w-full rounded-full bg-gradient-to-r from-[#10B981] via-[#34D399] via-[#A3E635] to-[#F59E0B]" />
-              <p className={`text-center text-sm font-medium ${performanceBand.color}`}>
+            <div className="w-full max-w-sm space-y-3 pt-2">
+              <div className="h-2 w-full rounded-full bg-gradient-to-r from-[#10B981] via-[#F59E0B] to-[#F59E0B]" />
+              <p className={`text-center text-base font-medium ${performanceBand.color}`}>
                 {performanceBand.text}
               </p>
             </div>
           </div>
           
           {/* Right Panel: Line Chart */}
-          <div className="flex-1 pl-4">
+          <div className="flex-1 pl-8">
             <div className="flex flex-col gap-2 pb-4">
-              <h4 className="font-body text-lg font-bold text-[#1E293B] text-center lg:text-left">
+              <h4 className="font-body text-xl font-bold text-[#1E293B] text-center lg:text-left">
                 Daily Customer Delight Rating Trend
               </h4>
             </div>
             
             {/* Chart Area */}
-            <div className="relative w-full h-[250px]">
+            <div className="relative w-full h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={chartData}
-                    // Adjusted margin to fit the Y-axis label and ticks
-                    margin={{ top: 10, right: 30, left: 20, bottom: 5 }} 
+                    margin={{ top: 20, right: 40, left: 0, bottom: 10 }} 
                   >
-                    {/* Darker grid lines to match image */}
                     <CartesianGrid 
                       stroke="#E5E7EB" 
                       strokeWidth={1} 
@@ -231,19 +234,19 @@ export function ChartSection() {
                     
                     <XAxis 
                       dataKey="day" 
-                      // Visible Axis line, thick and purple
-                      axisLine={{ stroke: '#9D4EDD', strokeWidth: 1.5 }}
+                      axisLine={{ stroke: '#E5E7EB', strokeWidth: 1 }}
                       tickLine={false}
-                      tick={{ fontSize: 12, fill: '#6B7280' }}
-                      padding={{ left: 10, right: 10 }}
+                      tick={{ fontSize: 14, fill: '#6B7280' }}
+                      padding={{ left: 20, right: 20 }}
                     />
                     
                     <YAxis 
                       domain={[0, 10]}
-                      axisLine={{ stroke: '#9D4EDD', strokeWidth: 1.5 }}
+                      ticks={[0, 5, 10]}
+                      axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 12, fill: '#6B7280' }}
-                      label={{ value: 'Rating (out of 10)', angle: -90, position: 'insideLeft', dy: 40, fill: '#6B7280', fontSize: 12 }}
+                      tick={{ fontSize: 14, fill: '#6B7280' }}
+                      label={{ value: 'Rating (out of 10)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fill: '#6B7280', fontSize: 14 } }}
                     />
                     
                     <Tooltip content={<CustomTooltip />} />
@@ -255,9 +258,9 @@ export function ChartSection() {
                       dataKey="rating"
                       name="Customer Delight Rating" 
                       stroke="#9D4EDD"
-                      strokeWidth={2.5}
+                      strokeWidth={3}
                       dot={<CustomDot />}
-                      activeDot={{ r: 6, fill: "#9D4EDD", stroke: "#fff", strokeWidth: 2 }}
+                      activeDot={{ r: 7, fill: "#9D4EDD", stroke: "#fff", strokeWidth: 2 }}
                       connectNulls={false}
                     />
                   </LineChart>
